@@ -17,17 +17,22 @@
 }
 .loot-row{display:flex;position:relative;align-items:center;justify-content:flex-end;width:100%;height:calc(86 * var(--u));--paint:linear-gradient(#fff398 0 45%,#ffd21a 48%,#f1a306)}
 .loot-1{--paint:linear-gradient(#ffa5fd 0 45%,#e02ce4 48%,#b509bf)}
-.loot-2{--paint:linear-gradient(#a798b2 0 45%,#4a225e 48%,#2c103e)}
-.loot-track{position:absolute;inset:18% 0;border:calc(4 * var(--u)) solid #09070b;border-radius:calc(16 * var(--u));overflow:hidden;box-shadow:0 1px 0 #ffffff30,inset 0 2px 5px #0008;background:rgba(15,17,25,.72)}
-.loot-track:after{content:"";position:absolute;inset:7% 1.5% 48%;background:linear-gradient(#fffd,#fff8);opacity:.52;border-radius:calc(10 * var(--u))}
-.loot-track span{display:block;height:100%;background:var(--paint);transform:scaleX(var(--fill));transform-origin:left}
-.loot-icon{position:absolute;right:calc(5 * var(--u));width:calc(84 * var(--u));height:calc(88 * var(--u));background-size:300% 100%;background-position:0 0;filter:drop-shadow(0 2px 1px #0006)}
+.loot-2{--paint:linear-gradient(#715a7c 0 45%,#371a45 48%,#2c103e)}
+.loot-track{position:absolute;inset:18% calc(69 * var(--u)) 18% 0;border:calc(4 * var(--u)) solid #09070b;border-radius:calc(16 * var(--u));overflow:hidden;box-shadow:0 1px 0 #ffffff20;background:#19191e}
+.loot-track:after{content:"";position:absolute;inset:7% 1.5% 48%;background:linear-gradient(#fffd,#fff8);opacity:.44;border-radius:calc(10 * var(--u))}
+.loot-track span{display:block;height:100%;background:var(--paint);transform:scaleX(var(--fill));transform-origin:right}
+.loot-icon{position:absolute;right:calc(5 * var(--u));width:calc(84 * var(--u));height:calc(88 * var(--u));background-size:300% 100%;background-position:0 0}
 .loot-1 .loot-icon{background-position:50% 0}
 .loot-2 .loot-icon{background-position:100% 0}
-.loot-digits{display:flex;align-items:center;margin-right:calc(100 * var(--u));scale:1.12;transform-origin:right center;transform:translateY(calc(-3 * var(--u)));filter:drop-shadow(0 1px 0 #0a0810) drop-shadow(0 1px 0 #08070b) drop-shadow(0 -1px 1px #000) drop-shadow(1px 0 0 #000) drop-shadow(-1px 0 0 #000)}
+.loot-digits{display:flex;align-items:center;margin-right:calc(100 * var(--u));scale:1.12;transform-origin:right center;transform:translateY(calc(-3 * var(--u)));filter:drop-shadow(0 1px 0 #08070b) drop-shadow(0 0 1px #000)}
 .loot-digits i{display:block;width:calc(24 * var(--u));height:calc(28 * var(--u));margin-inline:calc((var(--advance) - 22) * var(--u) / 2);background-position:calc(var(--digit) * -24 * var(--u)) 0;background-size:1000% 100%}
 .loot-digits b{width:calc(8 * var(--u))}
-.trail-side nav>a[href="#achievements"] .icon,.trail-stats a.loot-link{color:var(--gold)}
+.hud-icon{display:inline-block;flex:none;width:24px;height:24px;background:url(assets/study-controls.png) 0 0/300% 100% no-repeat}
+.hud-icon.gears{width:28px;height:28px}
+.hud-icon.cup{background-position:50% 0}
+.hud-icon.notes{background-position:100% 0}
+.trail-side nav a:has(.hud-icon){padding-left:9px;gap:9px}
+.trail-stats a.loot-link{color:var(--gold)}
 .trail-stats a.loot-link:hover{text-decoration:underline}
 .trail-layout .trail-stats .loot-link{display:none}
 .achievements{padding:28px 0 60px;container-type:inline-size}

@@ -24,7 +24,7 @@ window.createTrail=({plan,revision,rewards,bank,getState,icon,icons,esc,link,btn
     const state=getState(),k="recall-"+t.number;
     const session=Object.values(state.sessions).find(s=>s.k===k);
     if(session)return {session,ids:session.ids,n:session.ids.filter(id=>session.rows[id]?.mark).length};
-    const score=id=>(status(id)==="bad"?8:0)+(state.flags[id]?4:0)-
+    const score=id=>(["bad","partial"].includes(status(id))||latest(id)?.reviewDue?8:0)+(state.flags[id]?4:0)-
       (state.attempts[id]?.length||0)*2-(["LONG","CODE","SUBJ"].includes(bank.get(id).type)?2:0);
     const pools=plan.slice(0,t.number-1).reverse().map(day=>day.sets.flat().filter(attempted).sort((a,b)=>score(b)-score(a)||latest(a).at-latest(b).at)).filter(pool=>pool.length);
     const ids=pools.map(pool=>pool.shift());
@@ -51,8 +51,9 @@ window.createTrail=({plan,revision,rewards,bank,getState,icon,icons,esc,link,btn
       (ids.length?from+' · '+n+' / '+ids.length+' reviewed · separate from new questions':'Check a question on an earlier day to unlock this round.')+'</p></div>'+
       (ids.length?btn("recall",done?"See results":session?(n===ids.length?"Finish review":"Resume review"):"Review "+ids.length,"button",'data-day="'+t.number+'"'):"")+'</section>';
   }
+  const hudIcon=name=>'<span class="hud-icon '+name+'" aria-hidden="true"></span>';
   function stats(){
-    return '<div class="trail-stats"><span>'+icon("flame")+streak()+' day streak</span>'+link("achievements",icon("trophy")+"Achievements","loot-link")+'</div>';
+    return '<div class="trail-stats"><span>'+icon("flame")+streak()+' day streak</span>'+link("achievements",hudIcon("cup")+"Achievements","loot-link")+'</div>';
   }
   const two=n=>String(n).padStart(2,"0");
   function sessionList(t,current=-1){
@@ -101,10 +102,10 @@ window.createTrail=({plan,revision,rewards,bank,getState,icon,icons,esc,link,btn
     side.scrollTop=previous.scrollTop;
   }
   function levelMeter(){
-    const xp=getState().xp%250,badge=pinned(),name=rank()+(badge?" · "+badge[1]:"");
+    const xp=Number((getState().xp%250).toFixed(2)),badge=pinned(),name=rank()+(badge?" · "+badge[1]:"");
     return '<div class="trail-rank" title="'+name+'" role="group" aria-label="Rank: '+name+'">'+
       '<div class="trail-level'+(badge?'':' with-bolt')+'">'+icon(badge?.[0]||"zap")+'Level '+level()+' <span>'+getState().xp.toLocaleString("en-US")+' XP</span></div>'+
-      '<small>'+(250-xp)+' XP to Level '+(level()+1)+'</small>'+
+      '<small>'+Number((250-xp).toFixed(2))+' XP to Level '+(level()+1)+'</small>'+
       '<div class="level-track" style="--earned:'+xp/250*100+'%">'+
       '<progress aria-label="XP towards level '+(level()+1)+'" max="250" value="'+xp+'"></progress></div></div>';
   }
@@ -118,12 +119,12 @@ window.createTrail=({plan,revision,rewards,bank,getState,icon,icons,esc,link,btn
         (here?dayContents(t,current):"")+'</details>';
     }).join("");
     return '<aside class="trail-side" data-branch="'+(selected?.number||0)+':'+current+'">'+
-      '<nav aria-label="Plan navigation">'+link("home",icon("compass")+"Practice desk")+'<a href="#plan" '+(!selected&&!location.hash.startsWith("#achievements")?'aria-current="page"':'')+'>'+icon("map")+'Study plan</a>'+
-      '<a href="#achievements" '+(location.hash.startsWith("#achievements")?'aria-current="page"':'')+'>'+icon("trophy")+'Achievements</a>'+link("track/mistakes",icon("retry")+"Mistakes")+link("track/flagged",icon("flag")+"Flagged")+
+      '<nav aria-label="Plan navigation">'+link("home",icon("compass")+"Practice desk")+'<a href="#plan" '+(!selected&&!location.hash.startsWith("#achievements")?'aria-current="page"':'')+'>'+hudIcon("notes")+'Study plan</a>'+
+      '<a href="#achievements" '+(location.hash.startsWith("#achievements")?'aria-current="page"':'')+'>'+hudIcon("cup")+'Achievements</a>'+link("track/mistakes",icon("retry")+"Mistakes")+link("track/flagged",icon("flag")+"Flagged")+
       '<h2>Jump to day</h2>'+days+'</nav></aside>';
   }
   function shell(html,selected,current=-1){
-    return '<div class="trail-layout">'+sidebar(selected,current)+'<div class="trail-content">'+btn("trail-menu",icon("map")+"Navigate plan","button trail-menu",'aria-haspopup="dialog" data-i="'+current+'" data-day="'+(selected?.number||"")+'"') +html+'</div></div>';
+    return '<div class="trail-layout">'+sidebar(selected,current)+'<div class="trail-content">'+btn("trail-menu",hudIcon("notes")+"Navigate plan","button trail-menu",'aria-haspopup="dialog" data-i="'+current+'" data-day="'+(selected?.number||"")+'"') +html+'</div></div>';
   }
   function shelf(){
     return '<section class="shelf"><div><h2>'+icon("trophy")+'Badge collection</h2><span>'+unlocked()+' / '+plan.length+' earned</span></div><div class="medals">'+awards.map(([art,name],j)=>{
@@ -175,7 +176,7 @@ window.createTrail=({plan,revision,rewards,bank,getState,icon,icons,esc,link,btn
     if(!on)window.studySounds?.stop();
   }
   function credit(mark){
-    if(!mark.ok||mark.grade==="Not answered")return "";
+    if((!mark.ok&&mark.grade!=="Partial")||mark.grade==="Not answered")return "";
     const text=mark.xp?"+"+mark.xp+" XP":"XP already counted";
     return ' <small class="answer-xp">'+text+'</small>';
   }
@@ -206,9 +207,9 @@ window.createTrail=({plan,revision,rewards,bank,getState,icon,icons,esc,link,btn
       levelUp||count===total,finished?"trophy":count===total?"star":"zap",gain.cue||"read");
   }
   function roundStats(s){
-    const run=Object.values(s.rows).map(r=>r.priorXP?{...r.mark,xp:r.priorXP}:r.mark).filter(Boolean).sort((a,b)=>b.at-a.at);
+    const run=Object.values(s.rows).filter(r=>r.mark).map(r=>({...r.mark,xp:(r.priorXP||0)+r.mark.xp})).sort((a,b)=>b.at-a.at);
     const combo=run.findIndex(m=>!m.ok);
-    return {count:combo<0?run.length:combo,done:run.length,earned:run.reduce((sum,m)=>sum+m.xp,0)};
+    return {count:combo<0?run.length:combo,done:run.length,earned:Number(run.reduce((sum,m)=>sum+m.xp,0).toFixed(2))};
   }
   function tally(s){
     if(s.timed)return "";
@@ -224,6 +225,7 @@ window.createTrail=({plan,revision,rewards,bank,getState,icon,icons,esc,link,btn
     const day=plan[source(q.id)-1],ids=day.sets.flat(),xp=mark.xp;
     const {count,done}=roundStats(s);
     const progress=s.k.startsWith("recall-")?"Recall · "+done+" / "+s.ids.length:"Day "+day.number+" · "+checked(ids)+" / "+ids.length;
+    if(mark.grade==="Partial")return celebrate("Partially correct",(xp?"+"+xp+" XP · ":"")+"Saved for review",false,"star","step");
     if(!mark.ok)return celebrate("Saved for review",progress,false,"bookmark","review");
     const levelUp=Math.floor((getState().xp-xp)/250)<level()-1;
     const completed=wasNew&&!left(day);

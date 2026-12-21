@@ -325,12 +325,12 @@
   }
   migrateExposure(state);
   for(const [id,other] of aliases)if(state.attempts[id]?.some(a=>a.ok)){state.seen[id]=true;state.seen[other]=true;}
-  const status=id=>latest(id)?.ok===true?"ok":latest(id)?.ok===false?"bad":"";
+  const status=id=>{const m=latest(id);return m?.ok?"ok":m?.grade==="Partial"?"partial":m?"bad":"";};
   const needsReview=id=>{const m=latest(id);return m?.ok===false||m?.reviewDue===true;};
   const day=d=>d.getFullYear()+"-"+pad(d.getMonth()+1)+"-"+pad(d.getDate());
   function streak(){const d=new Date(),days=new Set(state.days);if(!days.has(day(d)))d.setDate(d.getDate()-1);let n=0;while(days.has(day(d))){n++;d.setDate(d.getDate()-1);}return n;}
   function award(xp){
-    state.xp+=xp;
+    state.xp=roundXP(state.xp+xp);
     const today=day(new Date());
     if(!state.days.includes(today))state.days.push(today);
   }
@@ -350,15 +350,23 @@
     }
     if(el.isConnected&&state===progress)revision.complete(el,trail);
   }
-  const correctXP=15;
+  const correctXP=15,roundXP=n=>Math.round(n*100)/100;
   const earnsXP=mark=>mark.ok&&mark.grade!=="Not answered"&&hasAnswer(mark.answer);
+  function partialMSQ(q,answer){
+    return q?.type==="MSQ"&&!q.noKey&&Array.isArray(answer)&&answer.length>0&&
+      answer.length<q.correct.length&&new Set(answer).size===answer.length&&answer.every(i=>q.correct.includes(i));
+  }
+  function scoreXP(id,mark){
+    if(earnsXP(mark))return correctXP;
+    const q=bank.get(id)||bank.get(aliases.get(id));
+    return mark.grade==="Partial"&&partialMSQ(q,mark.answer)?roundXP(correctXP*mark.answer.length/q.correct.length):0;
+  }
   function questionXP(id,mark){
-    if(!earnsXP(mark))return 0;
-    const paid=familyIds(id).some(key=>state.attempts[key]?.some(earnsXP));
-    return paid?0:correctXP;
+    const paid=familyIds(id).reduce((sum,key)=>(state.attempts[key]||[]).reduce((n,m)=>n+m.xp,sum),0);
+    return Math.max(0,roundXP(scoreXP(id,mark)-paid));
   }
 
-  // Only the first correct attempt across aliases earns XP. Update saved
+  // Pay only improvements to the best score across aliases. Update saved
   // session copies too, preserving reading rewards and unrelated XP.
   function reconcileXP(progress){
     const visited=new Set(),repaired=new Map();
@@ -374,12 +382,12 @@
         for(const mark of progress.attempts[key]||[])history.push({key,mark});
       }
       history.sort((a,b)=>a.mark.at-b.mark.at);
-      let paid=false;
+      let paid=0;
       for(const {key,mark} of history){
-        const amount=!paid&&earnsXP(mark)?correctXP:0;
+        const amount=Math.max(0,roundXP(scoreXP(key,mark)-paid));
         oldQuestions+=mark.xp||0;
         newQuestions+=amount;
-        if(amount)paid=true;
+        paid=roundXP(paid+amount);
         if(mark.xp===amount)continue;
         mark.xp=amount;
         repaired.set(key+":"+mark.at,amount);
@@ -391,7 +399,7 @@
         if(value!==undefined)row.mark.xp=value;
       }
     }
-    const xp=Math.max(progress.xp-oldQuestions,total)+newQuestions;
+    const xp=roundXP(Math.max(progress.xp-oldQuestions,total)+newQuestions);
     const changed=xp!==progress.xp||repaired.size>0;
     progress.xp=xp;
     return changed;
@@ -402,10 +410,10 @@
     // A retry replaces the displayed response, not the history or the review obligation.
     const retry=previous.retry===r;
     if(retry){
-      r.priorXP=previous.priorXP||previous.mark.xp;
+      r.priorXP=roundXP((previous.priorXP||0)+previous.mark.xp);
       s.rows[q.id]=r;
     }
-    const mark={ok,grade:grade||(ok?"Correct":"Missed"),at:Date.now(),answer:Array.isArray(r.value)?r.value.slice():r.value??""};
+    const mark={ok,grade:grade||(ok?"Correct":partialMSQ(q,r.value)?"Partial":"Missed"),at:Date.now(),answer:Array.isArray(r.value)?r.value.slice():r.value??""};
     if(ok&&retry&&pending)mark.reviewDue=true;
     if(ok&&s.k.startsWith("recall-"))mark.recallDay=Number(s.k.slice(7));
     mark.xp=questionXP(q.id,mark);
@@ -496,7 +504,7 @@
   const emptyList=(title,copy)=>'<div class="empty"><h2>'+esc(title)+'</h2><p>'+esc(copy)+'</p>'+link("papers","Browse past papers","button")+'</div>';
   const markIcon=ok=>'<svg class="pen '+(ok?'green':'red')+'" aria-hidden="true" viewBox="0 0 28 24"><path pathLength="1" d="'+(ok?'M3 13 Q7 15 10 20 Q16 9 25 3':'M5 4 Q14 11 23 20 M22 3 Q13 13 6 21')+'"/></svg>';
   const rating=(ids)=>{const n=ids.filter(id=>status(id)==="ok").length;return n===ids.length?3:n/ids.length>=.65?2:n>0?1:0;};
-  const dots=ids=>'<span class="dots" aria-label="'+ids.map((id,i)=>(i+1)+": "+({ok:"correct",bad:"missed"}[status(id)]||"unanswered")).join(", ")+'">'+ids.map(id=>'<i aria-hidden="true" class="'+status(id)+'"></i>').join("")+'</span>';
+  const dots=ids=>'<span class="dots" aria-label="'+ids.map((id,i)=>(i+1)+": "+({ok:"correct",bad:"missed",partial:"partially correct"}[status(id)]||"unanswered")).join(", ")+'">'+ids.map(id=>'<i aria-hidden="true" class="'+status(id)+'"></i>').join("")+'</span>';
   const trackLinks=[
     ["topics","topic","Topics",modules.length+" modules · practice and long problems"],
     ["papers","paper","Past papers",Object.keys(PAPER).length+" original papers"],
@@ -579,7 +587,7 @@
     }).join("");
     const note=done?'Day complete. Review any missed answers before moving on.':
       t.blocks[i].timed&&!timedResult()?'The 90-minute timer keeps running if you leave. Submit to see your results.':
-      'Earn 15 XP the first time you get a question right, even on a retry. Next leaves it open for later.';
+      'Earn up to 15 XP per question. MSQs give partial credit when every choice you select is correct. Next leaves the question open for later.';
     return trail.banner(t,{heading,action,today,time:duration(t.minutes),secondary:link("plan","All "+plan.length+" days","quiet")})+
       '<div class="daily"><div class="day-copy">'+revision.menu(t)+
       '<h2 class="focus-title">'+icon("target")+(today?"Today’s focus":"Day "+t.number+" focus")+'</h2>'+
@@ -771,9 +779,12 @@
     if(q.historical)return '<div class="feedback">'+markIcon(r.mark.ok)+'<span>'+esc(r.mark.grade)+'</span></div><p class="key-note">Marked on an earlier edition. Saved response: '+literal(labelAns(q,r.mark.answer))+'</p>';
     const input=answerInput(q,r.value,!!r.mark||!!r.compare||s.done,"",r.mark);
     const grade=r.mark;
-    const feedback=grade?'<div class="feedback '+(grade.ok?'correct':'incorrect')+'">'+markIcon(grade.ok)+'<span>'+(selfQ(q)?esc(grade.grade):grade.ok?'Correct':'Not quite')+(!selfQ(q)&&(!grade.ok||!q.choices.length)?(grade.ok?' · Answer: ':': answer is ')+literal(keyOf(q)):'')+trail.credit(grade)+'</span>'+
+    const partial=grade?.grade==="Partial";
+    const message=partial?"Partially correct · "+grade.answer.length+" of "+q.correct.length+" selected":selfQ(q)?esc(grade?.grade||""):grade?.ok?"Correct":"Not quite";
+    const feedback=grade?'<div class="feedback '+(partial?'partial':grade.ok?'correct':'incorrect')+'">'+(partial?icon("star"):markIcon(grade.ok))+'<span>'+message+
+      (!selfQ(q)&&(!grade.ok||!q.choices.length)?(grade.ok||partial?' · Answer: ':': answer is ')+literal(keyOf(q)):'')+trail.credit(grade)+'</span>'+
       (!s.done&&!s.timed?btn("retry-now",icon("retry")+"Retry question","button retry-now"):"")+'</div>'+
-      (grade.reviewDue&&needsReview(q.id)?'<p class="key-note">Still in Wrong questions. Get it right in a fresh attempt to clear it.</p>':""):"";
+      ((grade.reviewDue||partial)&&needsReview(q.id)?'<p class="key-note">Still in Wrong questions. Get it right in a fresh attempt to clear it.</p>':""):"";
     const compare=r.compare&&!grade,manual=q.noKey||q.type==="CODE";
     const rationale=q.noKey&&(compare||grade)&&q.caveat?.length?'<div class="key-note">'+q.caveat.map(s=>revision.solutionList(String(s).replace(/^step\s+\d+\s*[-:]\s*/i,""))).join("")+'</div>':"";
     const self=compare?'<section class="compare"><h3>'+(manual?(q.noKey?'No key: check it yourself':'Check your code'):q.type==="LONG"||q.steps.length?"Worked solution":"Model answer")+'</h3>'+(q.noKey?rationale:solution(q))+'<p>Compare your response, then mark it below.</p></section>':"";
@@ -812,9 +823,9 @@
   function segs(s,j){
     const buttons=s.ids.map((id,k)=>{
       const saved=s.rows[id],r=(!s.done&&saved?.retry)||saved,mark=r?.mark;
-      const status=mark?(mark.ok?"Correct":"Incorrect"):hasAnswer(r?.value)?"Draft":"Not checked";
+      const status=mark?(mark.ok?"Correct":mark.grade==="Partial"?"Partially correct":"Incorrect"):hasAnswer(r?.value)?"Draft":"Not checked";
       const label="Question "+(k+1)+" · "+status;
-      return btn("jump",String(k+1),"question-step"+(mark?(mark.ok?" ok":" bad"):hasAnswer(r?.value)?" draft":""),
+      return btn("jump",String(k+1),"question-step"+(mark?(mark.ok?" ok":mark.grade==="Partial"?" partial":" bad"):hasAnswer(r?.value)?" draft":""),
         'data-j="'+k+'" title="'+label+'" aria-label="'+label+'"'+(k===j?' aria-current="step"':''));
     }).join("");
     return '<span class="segments" role="group" aria-label="Jump to question">'+buttons+'</span>';
@@ -870,7 +881,7 @@
       (paperMeta.length?'<p class="paper-meta">'+paperMeta.map(esc).join(' · ')+'</p>':'')+'<div class="sheet-grid'+(q.images.length?' scan-grid':'')+'">'+passage(q,first)+'<section class="question" aria-label="Question and answer">'+references(q)+'<div class="question-body question-text'+(image?' scanned':'')+'">'+statement+'</div>'+answerArea(s,q,r)+(q.historical?"":assistance(s,q,r))+'</section></div>'+controls(s,q,r,j)+'</article>',day,current);
   }
   function result(s){
-    if(!available(s))return home();const t=track(s.k),bad=s.ids.filter(id=>!s.rows[id]?.mark?.ok),correct=s.ids.length-bad.length,xp=s.ids.reduce((n,id)=>n+(s.rows[id]?.mark?.xp||s.rows[id]?.priorXP||0),0),pending=bad.filter(id=>s.rows[id]?.compare&&!s.rows[id]?.mark), nextSets=s.deck||t.sets;
+    if(!available(s))return home();const t=track(s.k),bad=s.ids.filter(id=>!s.rows[id]?.mark?.ok),correct=s.ids.length-bad.length,partials=bad.filter(id=>s.rows[id]?.mark?.grade==="Partial").length,xp=roundXP(s.ids.reduce((n,id)=>n+(s.rows[id]?.mark?.xp||0)+(s.rows[id]?.priorXP||0),0)),pending=bad.filter(id=>s.rows[id]?.compare&&!s.rows[id]?.mark), nextSets=s.deck||t.sets;
     const review=s.ids.filter(id=>!pending.includes(id)&&(!s.rows[id]?.mark?.ok||s.rows[id]?.mark?.reviewDue&&needsReview(id)));
     const nextIndex=t.parent==="plan"?pendingBlock(t):-1;
     const sitting=t.sittings?.findIndex(indexes=>indexes.includes(s.i));
@@ -881,7 +892,7 @@
         link("track/"+t.k,"Day "+t.number+" complete"+icon("right"),"primary")):
       following(nextSets,s.i)>=0?btn("next-set","Next set"+icon("right"),"primary"):link("track/"+s.k,"Back to sets","button primary");
     const resultLine=id=>{const q=bank.get(id),j=s.ids.indexOf(id);return btn("result-q",'<span class="result-num">'+pad(j+1)+'</span><span class="line-question">'+rich(q.prompt||q.source)+'</span>'+icon("next"),"index-row",'data-j="'+j+'"');};
-    return crumb("track/"+s.k,t.title)+'<article class="result-sheet"><div class="result-title"><div><p class="book-label">'+icon("trophy")+'Marked script</p><h1>'+(s.timed?'Mock paper':t.parent==='recall'?'Recall complete':(t.parent==="plan"?"Chunk ":"Set ")+pad(s.i+1))+'</h1><p>'+esc(t.title)+(t.parent==='plan'?' · '+questionsLeft(left(t)):'')+'</p></div><div class="stamp" aria-label="'+correct+' out of '+s.ids.length+'">'+correct+'<span>/</span>'+s.ids.length+'</div></div><div class="script-totals"><span>'+correct+' correct</span><span>'+review.length+' to review</span>'+(pending.length?'<span>'+pending.length+' to self-mark</span>':'')+'<strong>+'+xp+' XP</strong></div>'+
+    return crumb("track/"+s.k,t.title)+'<article class="result-sheet"><div class="result-title"><div><p class="book-label">'+icon("trophy")+'Marked script</p><h1>'+(s.timed?'Mock paper':t.parent==='recall'?'Recall complete':(t.parent==="plan"?"Chunk ":"Set ")+pad(s.i+1))+'</h1><p>'+esc(t.title)+(t.parent==='plan'?' · '+questionsLeft(left(t)):'')+'</p></div><div class="stamp" aria-label="'+correct+' out of '+s.ids.length+'">'+correct+'<span>/</span>'+s.ids.length+'</div></div><div class="script-totals"><span>'+correct+' correct</span>'+(partials?'<span>'+partials+' partial</span>':'')+'<span>'+review.length+' to review</span>'+(pending.length?'<span>'+pending.length+' to self-mark</span>':'')+'<strong>+'+xp+' XP</strong></div>'+
       trail.summary(s,correct,pending.length)+
       (s.timed&&review.length?'<div class="mock-retry">'+btn("retry-result","Retry the ones I missed","primary")+'</div>':'')+(pending.length?'<section><h2>Self-mark written answers</h2>'+pending.map(resultLine).join("")+'</section>':'')+
       (review.length?'<section><h2>Questions to revisit</h2>'+review.map(resultLine).join("")+'</section>':'')+
@@ -1007,7 +1018,7 @@
     const {s,q,r}=live();if(!s||r.mark||r.compare||s.done||s.timed)return;
     if(!hasAnswer(r.value))return error(q.choices.length?"Choose an option before checking.":"Write an answer first.");
     if(selfQ(q)){if(q.noKey)r.paSelf=true;r.compare=true;r.open=false;save();redraw('[data-act="grade"]');showMark(".compare");speak(q.noKey?"No key: check it yourself.":"Compare your answer, then grade it.");return;}
-    record(s,q,r,autoGrade(q,r.value));redraw('[data-act="next"]');showMark(".feedback");speak(r.mark.ok?"Correct":"Not quite: answer is "+keyOf(q));
+    record(s,q,r,autoGrade(q,r.value));redraw('[data-act="next"]');showMark(".feedback");speak(r.mark.ok?"Correct":r.mark.grade==="Partial"?"Partially correct. Saved for review. Answer: "+keyOf(q):"Not quite: answer is "+keyOf(q));
   }
   function finish(s){
     const missing=s.ids.findIndex(id=>!s.rows[id]?.mark);
@@ -1123,7 +1134,8 @@
       btn("preview-sound","Preview","quiet",'id="preview-sound"'+(state.sound?"":" disabled"))+'</div>'+
       '<label class="switch"><input type="checkbox" id="shortcuts" '+(state.shortcuts?'checked':'')+'> Single-key shortcuts</label></div>'+
       '<details class="xp-guide"><summary>How XP works</summary><ul>'+
-      '<li><b>15 XP</b> for your first correct answer per question. Mistakes earn no XP. Get it right on a retry to earn the full amount.</li>'+
+      '<li><b>15 XP maximum per question.</b> A retry pays only the increase over your best score.</li>'+
+      '<li><b>MSQs:</b> Split 15 XP equally among the correct options. Select only correct options to earn a share. A wrong selection earns zero. Partial answers stay in Wrong questions for review.</li>'+
       '<li><b>10 XP</b> per theory card: 5 for the overview and 1 for each of the five detailed notes.</li>'+
       '<li><b>5 XP</b> per formulas card.</li>'+
       '</ul><p class="muted">Each item earns XP once. Skips and repeats earn no extra XP. Reading counts toward your streak, not your question target.</p></details>');
@@ -1141,7 +1153,7 @@
     const val=v=>str(v)||Array.isArray(v)&&v.every(idx),flagMap=m=>all(m,(v,k)=>known(k)&&bool(v));
     const mark=m=>obj(m)&&bool(m.ok)&&optional(m.reviewDue,bool)&&optional(m.recallDay,n=>idx(n)&&n>=2&&n<=plan.length)&&str(m.grade)&&Number.isFinite(m.xp)&&m.xp>=0&&Number.isFinite(m.at)&&val(m.answer);
     const responseOK=r=>obj(r)&&optional(r.value,val)&&optional(r.mark,mark)&&optional(r.hints,idx)&&["open","watch","seen","compare","paSelf","examTrap","rewrittenChoices","portal","guideOpen"].every(k=>optional(r[k],bool));
-    const rowOK=r=>responseOK(r)&&optional(r.priorXP,idx)&&optional(r.retry,draft=>!!r.mark&&responseOK(draft)&&!draft.mark&&!draft.retry);
+    const rowOK=r=>responseOK(r)&&optional(r.priorXP,n=>Number.isFinite(n)&&n>=0&&n<=correctXP)&&optional(r.retry,draft=>!!r.mark&&responseOK(draft)&&!draft.mark&&!draft.retry);
     const sess=(s,k)=>obj(s)&&s.id===k&&/^[\w-]+$/.test(k)&&!!track(s.k)&&idx(s.i)&&idx(s.index)&&ids(s.ids)&&s.ids.length>0&&s.index<s.ids.length&&all(s.rows,(v,id)=>s.ids.includes(id)&&rowOK(v))&&optional(s.deck,a=>Array.isArray(a)&&a.every(ids))&&optional(s.mockFlags,flagMap)&&optional(s.done,bool)&&optional(s.timed,bool)&&(!s.timed||Number.isFinite(s.deadline));
     const guide=(g,id)=>{const q=bank.get(id);return !!q&&obj(g)&&optional(g.edition,str)&&idx(g.index)&&Array.isArray(g.parts)&&(q.guideEdition!==g.edition||g.index<q.breakdown.length&&g.parts.length<=q.breakdown.length)&&g.parts.every(p=>obj(p)&&idx(p.tries)&&p.tries<=2&&optional(p.value,val)&&optional(p.ok,bool)&&optional(p.shown,bool)&&optional(p.wrong,a=>Array.isArray(a)&&a.every(idx)))&&optional(g.assisted,bool)&&optional(g.finished,bool);};
     const d=data?.progress;
