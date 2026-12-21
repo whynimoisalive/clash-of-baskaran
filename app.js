@@ -213,13 +213,11 @@
   register("traps","Trap checks",chunk(groupQs(traps)),"home");
   register("written","Written",chunk(groupQs([...written,...writtenPractice])),"home");
   const assignments=[...(window.SEEK_ASSIGNMENTS||[])].filter(a=>a.questions?.length).sort((a,b)=>a.week-b.week||(["GA","PA","BONUS"].indexOf(a.kind)-["GA","PA","BONUS"].indexOf(b.kind))||a.id.localeCompare(b.id,undefined,{numeric:true}));
-  const nativeScans=new Set();
   // A partial rollout can already include clean PA stems while the old GA scans still show keys.
   const archiveStyle=window.SEEK_SCAN_STYLE||(window.SEEK_ASSIGNMENTS_META?.clean?"dark-native-clean":"legacy-review");
   for(const a of assignments){
     const qs=a.questions.map(p=>{
       const clean=(p.scanStyle||a.scanStyle||(a.kind==="PA"?"dark-native-clean":archiveStyle))==="dark-native-clean";
-      if(clean)for(const src of [p.q_img,p.comp_img,...list(p.comp_imgs)])if(src)nativeScans.add(src);
       const official=(p.options||[]).some(o=>o.ok===true)||!!p.accept?.length;
       const key=a.kind==="PA"&&!official&&["MCQ","MSQ","SA"].includes(p.type)?window.SEEK_KEYS?.[p.qid]:null;
       const choices=!!p.options?.length,indices=Array.isArray(key?.ok)?[...new Set(key.ok)]:[];
@@ -250,7 +248,7 @@
   for(const group of Object.values(window.PAST_PAPERS_DEDUP||{}))for(const {keptQid,removedQid} of group){aliases.set(keptQid,removedQid);aliases.set(removedQid,keptQid);}
   for(const q of traps){aliases.set(q.id,q.sourceId);aliases.set(q.sourceId,q.id);}
   const familyIds=id=>aliases.has(id)?[id,aliases.get(id)]:[id];
-  const empty=()=>({reading:{},attempts:{},flags:{},sessions:{},guides:{},seen:{},exposed:{},serial:0,xp:0,days:[],last:null,activeMock:null,shortcuts:true,scans:"dark",effects:true,sound:true,pin:0});
+  const empty=()=>({activity:{},reading:{},attempts:{},flags:{},sessions:{},guides:{},seen:{},exposed:{},serial:0,xp:0,days:[],last:null,activeMock:null,shortcuts:true,scans:"dark",effects:true,sound:true,pin:0});
   let state=empty(),storageOK=true,baseline=null,readOnly=false,pendingWrites=0;
   try{baseline=localStorage.getItem(LS);const saved=JSON.parse(baseline||"{}");if(saved&&typeof saved==="object"&&!Array.isArray(saved))Object.assign(state,saved);}catch{storageOK=false;}
   for(const k of ["reading","attempts","flags","sessions","guides","seen","exposed"])if(!state[k]||typeof state[k]!=="object"||Array.isArray(state[k]))state[k]={};
@@ -280,6 +278,7 @@
   function yieldWriter(){if(writer){writer=false;releaseWriter();releaseWriter=null;}}
   if(handoff)handoff.onmessage=yieldWriter;
   window.addEventListener("pagehide",yieldWriter);
+  window.addEventListener("beforeunload",()=>{if(writer)rewards.tick();});
   function commit(payload){
     try{
       if(readOnly||localStorage.getItem(LS)!==baseline)return stale();
@@ -408,6 +407,7 @@
     }
     const mark={ok,grade:grade||(ok?"Correct":"Missed"),at:Date.now(),answer:Array.isArray(r.value)?r.value.slice():r.value??""};
     if(ok&&retry&&pending)mark.reviewDue=true;
+    if(ok&&s.k.startsWith("recall-"))mark.recallDay=Number(s.k.slice(7));
     mark.xp=questionXP(q.id,mark);
     const a=state.attempts[q.id]||=[];
     if(ok){state.seen[q.id]=true;if(aliases.has(q.id))state.seen[aliases.get(q.id)]=true;}
@@ -547,13 +547,16 @@
     return t.sets[i].some(id=>!attempted(id)&&result.rows[id]?.compare)?"Self-mark mock":"Finish unanswered";
   }
   const revision=window.createRevision({getState:()=>state,plan,modules,cards:extras.cheatsheet_16.cards,esc,rich,icon,btn,link,bank,missed:retrySets});
-  if(reconcileXP(state))save();
+  const rewards=window.createRewards({getState:()=>state,plan,day,bank,familyIds,earnsXP,hasAnswer,revision,save,readOnly:()=>readOnly,icon,link,esc,toast,currentDay});
+  const firstVisit=!Object.hasOwn(state.activity||{},day(new Date()));
+  rewards.checkIn(state);
+  if(reconcileXP(state)||firstVisit)save();
   function reviewPage(t,section){
     const i=pendingBlock(t);
     const onward=i<0?link("track/"+t.k,"Day "+t.number+" complete","button"):studyBtn(t,i,blockTitle(t,i)+icon("right"),"button");
     return revision.page(t,section,trail,onward);
   }
-  const trail=window.createTrail({plan,revision,bank,getState:()=>state,icon,icons,esc,link,btn,checked,left,attempted,latest,status,streak,pendingBlock,blockTitle,studyBtn,currentDay,position,newSession,save,modal,closeDialog:()=>closeDialog(),redraw,go});
+  const trail=window.createTrail({plan,revision,rewards,bank,getState:()=>state,icon,icons,esc,link,btn,checked,left,attempted,latest,status,streak,pendingBlock,blockTitle,studyBtn,currentDay,position,newSession,save,modal,closeDialog:()=>closeDialog(),redraw,go});
   function dayPanel(t,homeView){
     const i=pendingBlock(t),done=i<0;
     const action=done?(t.number===plan.length?link("track/mistakes","Review mistakes","primary"):link("track/"+plan[t.number].k,"Day "+(t.number+1)+icon("right"),"primary")):
@@ -595,7 +598,7 @@
     const i=pendingBlock(current);
     const action=i<0?link("track/mistakes","Review mistakes","primary"):studyBtn(current,i,blockTitle(current,i)+icon("right"),"primary");
     return trail.shell('<div class="desk"><div class="trail-heading"><h1>'+plan.length+'-day study plan</h1>'+trail.stats()+'</div><p class="trail-total">'+checked(all).toLocaleString("en-US")+' of '+all.length.toLocaleString("en-US")+' questions checked · '+total+' of '+plan.length+' days complete</p>'+
-      trail.banner(current,{action,time:duration(current.minutes),secondary:link("track/"+current.k,"Open day "+current.number,"quiet")})+revision.banner(current)+trail.shelf()+
+      trail.banner(current,{action,time:duration(current.minutes),secondary:link("track/"+current.k,"Open day "+current.number,"quiet")})+revision.banner(current)+
       '<h2 class="trail-route">Your route</h2><p class="plan-guide">Start with Session 0 for review, then work through Sessions 1–4. Keep Days 16–17 for mistakes and flags.</p>'+
       '<ol class="plan-list">'+plan.map(t=>{
         const ids=t.sets.flat(),n=checked(ids),done=n===ids.length;
@@ -611,7 +614,7 @@
       const pool=trackIds(p),complete=pool.filter(id=>status(id)==="ok").length;
       return link(p,'<span class="index-symbol">'+icon(k)+'</span><span class="index-text"><strong>'+name+'</strong><small>'+detail+'</small></span><span class="track-stat"><small>'+complete+' / '+pool.length+'</small><progress aria-label="'+name+' mastered" value="'+complete+'" max="'+pool.length+'"></progress></span>'+icon("next"),"index-row");
     }).join("");
-    return '<div class="desk"><div class="trail-heading desk-heading"><h1>Practice desk</h1>'+trail.stats()+'</div>'+dayPanel(currentDay(),true)+trail.shelf()+
+    return '<div class="desk"><div class="trail-heading desk-heading"><h1>Practice desk</h1>'+trail.stats()+'</div>'+dayPanel(currentDay(),true)+
       '<div class="home-columns"><section><div class="section-title"><h2>Practice library</h2></div><div class="index-list">'+rows+'</div></section><section><div class="section-title"><h2>Review</h2></div><div class="review-list">'+resume+deck("mistakes","Retry mistakes","retry")+deck("flagged","Flagged","flag")+'</div></section></div></div>';
   }
   const weekPanels=new Map();
@@ -652,14 +655,16 @@
       }).join("")+'</div>':'<div class="filter-empty"><p>No '+filter.toLowerCase()+' questions in this track.</p>'+btn("filter","Show all questions","quiet",'data-filter="All"')+'</div>'):emptyList(k==="flagged"?"Nothing flagged yet":"No mistakes to retry",k==="flagged"?"Flag a question on its exam sheet to keep it here.":"Questions you miss appear here until you solve them correctly."));
   }
   function scanSrc(src){
-    // Paper originals are already white. Only mixed dark screenshots need a white variant.
+    // Reprocessing compressed exam JPEGs magnifies noise and loses thin lines.
+    // Only high-resolution assignment captures have alternate study views.
+    if(state.scans==="original"||!src.startsWith("assets/img/seek/"))return src;
     const key=src.replace(/^assets\/img\//,"").replace(/\.(png|jpe?g)$/i,"");
-    if(!window.studyScans?.has(key)||state.scans==="white"&&!key.startsWith("seek/"))return src;
+    if(!window.studyScans?.has(key))return src;
     return "assets/study/"+state.scans+"/"+key+".webp";
   }
   function scanImage(src,alt,cls=""){
-    const chosen=scanSrc(src),native=nativeScans.has(src),variant=chosen!==src;
-    const classes=[cls,src.startsWith("assets/img/seek/")?"seek-scan":"",native?"native-dark":"",variant?"study-scan":""];
+    const chosen=scanSrc(src),variant=chosen!==src;
+    const classes=[cls,src.startsWith("assets/img/seek/")?"seek-scan":"paper-scan",variant?"study-scan":""];
     return '<img class="'+classes.filter(Boolean).join(" ")+'" src="'+esc(chosen)+'" '+(variant?'data-fallback="'+esc(src)+'" ':"")+'alt="'+esc(alt)+'">';
   }
   const picture=(src,alt)=>'<div class="scan-window"><button class="image-button scan-plate" data-act="zoom" aria-label="'+esc("Enlarge: "+alt)+'">'+scanImage(src,alt)+'</button></div>';
@@ -675,7 +680,7 @@
   }
   function passage(q,first){
     if(!hasPass(q))return "";
-    const svg=fig(q),name=svg&&!q.images.length&&!q.passage?"Figure":"Passage", open=window.matchMedia("(min-width:980px)").matches||first&&!q.images.length;
+    const svg=fig(q),name=svg&&!q.images.length&&!q.passage?"Figure":"Passage", open=q.textPassage||window.matchMedia("(min-width:980px)").matches||first&&!q.images.length;
     const panel=q.images.length===1&&q.passage&&!svg&&!q.amendedPassage&&window.scanPanel(q.images[0]);
     if(panel){
       return '<details class="passage study-passage" open><summary><span>Passage</span>'+icon("down")+'</summary>'+
@@ -684,7 +689,7 @@
         '<span class="scan-frame panel" style="'+panel.style+'">'+scanImage(q.images[0],"Passage figure")+'</span></button></div></details>';
     }
     const body=(q.images.length?q.images.map((img,i)=>picture(img,(i===0?q.passage:"")||("Passage figure "+(i+1)))).join(""):"")+
-      (q.images.length&&q.passage?(q.term==="2026T3Q2"||q.amendedPassage||window.STANDALONE?.[q.id]?.passage?'<div class="prose scan-caption">'+prose(q.passage)+'</div>':transcript(q.passage,"Read passage as text")):"")+
+      (q.images.length&&q.passage?(!q.textPassage&&(q.term==="2026T3Q2"||q.amendedPassage||window.STANDALONE?.[q.id]?.passage)?'<div class="prose scan-caption">'+prose(q.passage)+'</div>':transcript(q.passage,"Read passage as text",q.textPassage)):"")+
       (q.passage&&!q.images.length?'<div class="prose">'+prose(q.passage)+'</div>':"")+
       (svg?'<button class="image-button vector" data-act="zoom" aria-label="Enlarge question diagram">'+svg+'</button>':"");
     return '<details class="passage" '+(open?'open':'')+'><summary><span>'+name+'</span>'+icon("down")+'</summary><div class="pass-content '+(q.images.length?'scanned':'')+'">'+body+'</div></details>';
@@ -920,6 +925,7 @@
     let html;
     if(v==="question"&&canonical.has(key)){openQ(key);return;}
     if(!v||v==="plan")html=planPage();
+    else if(v==="achievements")html=rewards.page(trail,key);
     else if(v==="papers"||v==="topics")html=catalog(v);
     else if(v==="assignments")html=assignmentPage();
     else if(v==="review"&&plan[Number(key)-1])html=reviewPage(plan[Number(key)-1],path()[2]);
@@ -1037,7 +1043,7 @@
       if(writtenQ(q)&&hasAnswer(r.value)){r.compare=true;continue;}
       record(s,q,r,hasAnswer(r.value)&&autoGrade(q,r.value),hasAnswer(r.value)?undefined:"Not answered");
     }
-    state.activeMock=null;state.last=s.id;save();closeDialog();go("result/"+s.id);trail.finished(s);
+    state.activeMock=null;state.last=s.id;save();closeDialog();go("result/"+s.id);trail.finished(s,rewards.refresh());
     if(expired)toast("Time is up. Your paper was submitted.");
   }
   function refreshClock(){
@@ -1104,11 +1110,11 @@
     modal("Settings",'<section class="progress-settings"><h3>Study progress</h3><div class="actions">'+
       btn("reset",icon("retry")+"Reset all progress","button danger")+btn("export","Export","button",'aria-label="Export progress"')+btn("import","Import","button",'aria-label="Import progress"')+
       '</div><input id="import-file" type="file" accept=".json,application/json" aria-label="Progress backup" hidden><p id="import-error" class="error" role="alert"></p></section>'+
-      '<fieldset class="scan-setting"><legend>Scans</legend>'+[["dark","Sharp text · black scans"],["white","Original white"]].map(([v,t])=>'<label><input type="radio" name="scans" value="'+v+'" '+(state.scans===v?'checked':'')+'> '+t+'</label>').join("")+'</fieldset><div class="reward-options">'+
+      '<fieldset class="scan-setting"><legend>Assignment scans</legend>'+[["dark","Black"],["white","White"],["original","Original · no filters"]].map(([v,t])=>'<label><input type="radio" name="scans" value="'+v+'" '+(state.scans===v?'checked':'')+'> '+t+'</label>').join("")+'</fieldset><p class="muted">Past papers always use the original images.</p><div class="reward-options">'+
       '<label class="switch"><input type="checkbox" id="effects" '+(state.effects?'checked':'')+'> Reward animations</label>'+
       '<label class="switch"><input type="checkbox" id="sound" '+(state.sound?'checked':'')+'> Sound effects</label>'+
       '<div class="sound-samples"><select id="sample-cue" aria-label="Sound effect to preview">'+
-      [["loading","Loading"],["read","Reading XP"],["step","Guided step"],["correct","Correct answer"],["review","Wrong answer"],
+      [["loading","Loading"],["elixir","Collect elixir"],["dark","Collect dark elixir"],["step","Guided step"],["correct","Collect gold"],["review","Wrong answer"],
        ["fixed","Mistake cleared"],["streak","Streak"],["complete","Set complete"],["perfect","Perfect set"],["level","Level up"],
        ["forward","Next"],["back","Previous"],["chunk","Choose chunk"],["pick","Select answer"],["flag","Flag question"],["hint","Hint"],["reveal","Show solution"],
        ["open","Open panel"],["close","Close panel"],["press","Button click"],["release","Deselect answer"],["unflag","Remove flag"],
@@ -1124,6 +1130,7 @@
 
   }
   function exportProgress(){
+    rewards.tick();
     const url=URL.createObjectURL(new Blob([JSON.stringify({format:LS,version:1,progress:state})],{type:"application/json"}));
     const a=document.createElement("a");a.href=url;a.download="cs3003-progress-"+day(new Date())+".json";a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
   }
@@ -1132,18 +1139,19 @@
     const idx=n=>Number.isSafeInteger(n)&&n>=0,bool=v=>typeof v==="boolean",str=v=>typeof v==="string",optional=(v,fn)=>v===undefined||fn(v);
     const known=id=>bank.has(id)||aliases.has(id), ids=a=>Array.isArray(a)&&a.every(known);
     const val=v=>str(v)||Array.isArray(v)&&v.every(idx),flagMap=m=>all(m,(v,k)=>known(k)&&bool(v));
-    const mark=m=>obj(m)&&bool(m.ok)&&optional(m.reviewDue,bool)&&str(m.grade)&&Number.isFinite(m.xp)&&m.xp>=0&&Number.isFinite(m.at)&&val(m.answer);
+    const mark=m=>obj(m)&&bool(m.ok)&&optional(m.reviewDue,bool)&&optional(m.recallDay,n=>idx(n)&&n>=2&&n<=plan.length)&&str(m.grade)&&Number.isFinite(m.xp)&&m.xp>=0&&Number.isFinite(m.at)&&val(m.answer);
     const responseOK=r=>obj(r)&&optional(r.value,val)&&optional(r.mark,mark)&&optional(r.hints,idx)&&["open","watch","seen","compare","paSelf","examTrap","rewrittenChoices","portal","guideOpen"].every(k=>optional(r[k],bool));
     const rowOK=r=>responseOK(r)&&optional(r.priorXP,idx)&&optional(r.retry,draft=>!!r.mark&&responseOK(draft)&&!draft.mark&&!draft.retry);
     const sess=(s,k)=>obj(s)&&s.id===k&&/^[\w-]+$/.test(k)&&!!track(s.k)&&idx(s.i)&&idx(s.index)&&ids(s.ids)&&s.ids.length>0&&s.index<s.ids.length&&all(s.rows,(v,id)=>s.ids.includes(id)&&rowOK(v))&&optional(s.deck,a=>Array.isArray(a)&&a.every(ids))&&optional(s.mockFlags,flagMap)&&optional(s.done,bool)&&optional(s.timed,bool)&&(!s.timed||Number.isFinite(s.deadline));
     const guide=(g,id)=>{const q=bank.get(id);return !!q&&obj(g)&&optional(g.edition,str)&&idx(g.index)&&Array.isArray(g.parts)&&(q.guideEdition!==g.edition||g.index<q.breakdown.length&&g.parts.length<=q.breakdown.length)&&g.parts.every(p=>obj(p)&&idx(p.tries)&&p.tries<=2&&optional(p.value,val)&&optional(p.ok,bool)&&optional(p.shown,bool)&&optional(p.wrong,a=>Array.isArray(a)&&a.every(idx)))&&optional(g.assisted,bool)&&optional(g.finished,bool);};
     const d=data?.progress;
-    if(data?.format!==LS||data.version!==1||!obj(d)||!idx(d.serial)||!Number.isFinite(d.xp)||d.xp<0||!Array.isArray(d.days)||!d.days.every(v=>str(v)&&/^\d{4}-\d\d-\d\d$/.test(v))||!bool(d.shortcuts)||!["dark","white"].includes(d.scans)||!flagMap(d.flags)||!all(d.attempts,(a,id)=>known(id)&&Array.isArray(a)&&a.every(mark))||!all(d.sessions,sess)||![d.last,d.activeMock].every(id=>id===null||str(id)&&Object.hasOwn(d.sessions,id))||!optional(d.guides,m=>all(m,guide))||!optional(d.seen,flagMap))throw Error("Invalid backup");
+    if(data?.format!==LS||data.version!==1||!obj(d)||!idx(d.serial)||!Number.isFinite(d.xp)||d.xp<0||!Array.isArray(d.days)||!d.days.every(v=>str(v)&&/^\d{4}-\d\d-\d\d$/.test(v))||!bool(d.shortcuts)||!["dark","white","original"].includes(d.scans)||!flagMap(d.flags)||!all(d.attempts,(a,id)=>known(id)&&Array.isArray(a)&&a.every(mark))||!all(d.sessions,sess)||![d.last,d.activeMock].every(id=>id===null||str(id)&&Object.hasOwn(d.sessions,id))||!optional(d.guides,m=>all(m,guide))||!optional(d.seen,flagMap))throw Error("Invalid backup");
     if(!optional(d.exposed,flagMap))throw Error("Invalid exposure history");
+    if(!optional(d.activity,m=>all(m,(v,k)=>/^\d{4}-\d\d-\d\d$/.test(k)&&Number.isFinite(Date.parse(k))&&idx(v))))throw Error("Invalid activity history");
     if(!optional(d.reading,m=>all(m,(v,k)=>v===true&&revision.validNote(k))))throw Error("Invalid reading history");
     if(!optional(d.effects,bool)||!optional(d.sound,bool)||!optional(d.pin,n=>idx(n)&&n<=plan.length))throw Error("Invalid reward settings");
     const restored=Object.fromEntries(Object.entries(empty()).map(([key,v])=>[key,d[key]??v]));
-    migrateExposure(restored);reconcileXP(restored);return restored;
+    migrateExposure(restored);reconcileXP(restored);rewards.checkIn(restored);return restored;
   }
   async function readBackup(file){
     if(!file)return;const picker=$("#import-file");pendingImport=null;
@@ -1186,17 +1194,18 @@
     if(a==="settings"){pendingImport=null;return settings();}
     if(a==="export")return exportProgress();
     if(a==="import")return $("#import-file").click();
-    if(a==="import-confirm"&&pendingImport){const data=pendingImport;if(!await save(data)){if(!readOnly)modal("Import did not fit",'<p>Your existing progress is unchanged. Free up browser storage and try again.</p>'+btn("settings","Back to settings","button"));return;}state=data;pendingImport=null;filterByTrack.clear();closeDialog();go("home");refreshClock();toast("Progress imported");return;}
-    if(a==="reset")return modal("Reset all progress?",'<p>This clears answers, wrong questions, flags, reading progress, XP, streaks and mock papers in this browser. Your settings stay the same.</p><p class="muted">This cannot be undone. Export your progress first if you want a backup.</p><div class="actions">'+btn("settings","Cancel","button","autofocus")+btn("reset-confirm","Reset all progress","button danger")+'</div>');
+    if(a==="import-confirm"&&pendingImport){const data=pendingImport;if(!await save(data)){if(!readOnly)modal("Import did not fit",'<p>Your existing progress is unchanged. Free up browser storage and try again.</p>'+btn("settings","Back to settings","button"));return;}state=data;rewards.restart();pendingImport=null;filterByTrack.clear();closeDialog();go("home");refreshClock();toast("Progress imported");return;}
+    if(a==="reset")return modal("Reset all progress?",'<p>This clears answers, wrong questions, flags, reading, XP, resources, achievements, visit history, focus time, streaks and mock papers in this browser. Your settings stay the same.</p><p class="muted">This cannot be undone. Export your progress first if you want a backup.</p><div class="actions">'+btn("settings","Cancel","button","autofocus")+btn("reset-confirm","Reset all progress","button danger")+'</div>');
     if(a==="reset-confirm"){
       const {sound,effects,shortcuts,scans}=state;
       const fresh={...empty(),sound,effects,shortcuts,scans};
+      rewards.checkIn(fresh);
       el.disabled=true;
       if(!await save(fresh)){
         if(!readOnly)modal("Reset failed",'<p>Your progress is unchanged. Check browser storage and try again.</p>'+btn("settings","Back to settings","button"));
         return;
       }
-      state=fresh;filterByTrack.clear();pendingImport=null;
+      state=fresh;rewards.restart();filterByTrack.clear();pendingImport=null;
       closeDialog();go("home");toast("Progress reset");return;
     }
     if(a==="close")return closeDialog();
@@ -1292,6 +1301,7 @@
   window.addEventListener("hashchange",()=>render(true));
   document.addEventListener("visibilitychange",refreshClock);
   window.addEventListener("pageshow",refreshClock);
+  rewards.start();
   render();refreshClock();window.setInterval(refreshClock,1000);
   window.studyStartup?.ready(state);
   if(!storageOK)toast("Local progress storage is unavailable.");

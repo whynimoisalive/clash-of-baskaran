@@ -1,0 +1,117 @@
+/* The supplied HUD uses a shorter dark reservoir and overlapping artwork. */
+.wallet{--u:1px;width:calc(360 * var(--u));display:grid;gap:calc(12 * var(--u));justify-items:end;color:white;isolation:isolate}
+.loot-row{display:flex;position:relative;align-items:center;justify-content:flex-end;width:100%;height:calc(86 * var(--u));--paint:linear-gradient(#fff398 0 45%,#ffd21a 48%,#f1a306)}
+.loot-1{--paint:linear-gradient(#ffa5fd 0 45%,#e02ce4 48%,#b509bf)}
+.loot-2{width:74%;--paint:linear-gradient(#a798b2 0 45%,#4a225e 48%,#2c103e)}
+.loot-track{position:absolute;inset:18% 0;border:calc(4 * var(--u)) solid #09070b;border-radius:calc(16 * var(--u));overflow:hidden;box-shadow:0 1px 0 #ffffff30,inset 0 2px 5px #0008;background:rgba(15,17,25,.72)}
+.loot-track:after{content:"";position:absolute;inset:7% 1.5% 48%;background:linear-gradient(#fffd,#fff8);opacity:.52;border-radius:calc(10 * var(--u))}
+.loot-track span{display:block;height:100%;background:var(--paint);transform:scaleX(var(--fill));transform-origin:left}
+.loot-icon{position:absolute;right:calc(5 * var(--u));width:calc(84 * var(--u));height:calc(88 * var(--u));background-size:300% 100%;background-position:0 0;filter:drop-shadow(0 2px 1px #0006)}
+.loot-1 .loot-icon{background-position:50% 0}
+.loot-2 .loot-icon{background-position:100% 0}
+.loot-digits{display:flex;align-items:center;margin-right:calc(100 * var(--u));scale:1.12;transform-origin:right center;transform:translateY(calc(-3 * var(--u)));filter:drop-shadow(0 1px 0 #0a0810) drop-shadow(0 1px 0 #08070b) drop-shadow(0 -1px 1px #000) drop-shadow(1px 0 0 #000) drop-shadow(-1px 0 0 #000)}
+.loot-digits i{display:block;width:calc(24 * var(--u));height:calc(28 * var(--u));margin-inline:calc((var(--advance) - 22) * var(--u) / 2);background-position:calc(var(--digit) * -24 * var(--u)) 0;background-size:1000% 100%}
+.loot-digits b{width:calc(8 * var(--u))}
+.trail-side{container-type:inline-size}
+.trail-side>.wallet{--u:clamp(.45px,.18cqi,.52px);width:100%;padding:12px 15px;margin:0 0 14px;border-radius:14px;background:linear-gradient(145deg,#232534,#15161e 72%);box-shadow:inset 0 0 0 1px #bacaff24}
+.trail-side>.wallet:hover{box-shadow:inset 0 0 0 1px #c9baff88}
+.summit+.wallet{display:grid;grid-template-columns:1fr 1fr .8fr;align-items:center;--u:clamp(.33px,.115cqi,.5px);width:min(100%,620px);gap:clamp(6px,2cqi,22px);margin:16px auto;padding-block:2px}
+.summit+.wallet .loot-row{width:100%}
+@media(min-width:981px){.trail-layout .summit+.wallet{display:none}}
+.trail-side nav>a[href="#achievements"] .icon,.trail-stats a.loot-link{color:var(--gold)}
+.trail-stats a.loot-link:hover{text-decoration:underline}
+.trail-layout .trail-stats .loot-link{display:none}
+.achievements{padding:28px 0 60px;container-type:inline-size}
+.vault{padding:32px clamp(22px,4cqi,48px);border-radius:20px;background:linear-gradient(90deg,#0f1429 5%,#0f1429e6 37%,transparent 78%),#101529 url(assets/valley.svg) right center / auto 100% no-repeat;box-shadow:inset 0 0 0 1px #bcc6ff21}
+.vault .trail-rank{margin:0;padding:0;width:min(100%,360px);display:flex;align-items:center;flex-wrap:wrap;gap:8px 12px;background:none;box-shadow:none}
+.vault .trail-level{font-size:16px}
+.vault .trail-level span,.vault-label small{margin-left:6px;padding-left:12px;border-left:1px solid #ffffff45;color:#d4dcf4;font:500 14px/1.2 var(--sans)}
+.vault .trail-rank small{margin:0 0 0 auto;font-size:14px}
+.vault .trail-rank progress{margin:0;height:5px}
+.vault .trail-rank .level-track{margin-top:2px;width:100%}
+.vault-label{display:flex;align-items:center;gap:9px;color:#ffda78;font-weight:650}
+.vault h1{margin:14px 0 22px;font:550 clamp(34px,5.6cqi,56px)/1.1 var(--serif);letter-spacing:-.03em}
+.vault p{margin:0}
+.vault progress,.quest-track progress{height:6px;display:block;width:100%;background:#ffffff20;border-radius:6px;overflow:hidden;accent-color:var(--tone,#ffda78)}
+.achievements progress::-webkit-progress-bar{background:#ffffff10}
+.achievements progress::-webkit-progress-value{background:var(--tone,#ffda78)}
+.achievements progress::-moz-progress-bar{background:var(--tone,#ffda78)}
+.checkins{padding:24px 0 14px}
+.check-stats,.check-grid{display:grid;gap:10px;grid-template-columns:repeat(4,minmax(0,1fr))}
+.check-stats>div{display:flex;flex-direction:column;border-left:2px solid #ba9aff;padding-left:15px}
+.check-stats>div:nth-child(2){border-color:#ff9855}
+.check-stats>div:nth-child(3){border-color:#60dabf}
+.check-stats>div:nth-child(4){border-color:#72bcff}
+.check-stats strong{font-size:clamp(19px,3cqi,26px);line-height:1.25;letter-spacing:-.025em;font-variant-numeric:tabular-nums}
+.check-stats span,.check-grid small,.checkins p,.quest-card p,.quest-group h2 small,.loot-info p{font-size:14px;color:var(--soft)}
+.check-stats strong span{color:inherit;font-size:inherit}
+.check-grid{grid-template-columns:repeat(14,minmax(0,1fr));margin:22px 0 10px;gap:6px}
+.check-grid>span{display:grid;text-align:center;padding:7px 0;background:#18181a;border-radius:10px;line-height:1.45}
+.check-grid b{font-size:16px;color:#b7b7bd}
+.check-grid small{font-size:12px}
+.check-grid>.visited,.checkins i{background:#40305c}
+.check-grid>.studied,.checkins i+i{background:#125349}
+.check-grid :is(.studied,.visited) :is(small,b){color:white}
+.check-grid>span:last-child{box-shadow:inset 0 0 0 1px #fff9}
+.checkins p{display:flex;align-items:center;flex-wrap:wrap;gap:6px;margin:0}
+.checkins i{width:10px;height:10px;border-radius:3px}
+.checkins i+i{margin-left:8px}
+.checkins p span{margin-left:auto}
+.loot-info{border-block:1px solid #ffffff24;font-size:15px;line-height:1.6}
+.loot-info summary{cursor:pointer;padding:12px 0;font-weight:600}
+.loot-info ul{padding-left:22px;margin:0}
+.loot-info p{margin:8px 0 14px}
+.loot-info li::marker,.loot-info li b{color:#ffda78}
+.loot-info li:nth-child(2) b{color:#f798fa}
+.loot-info li:nth-child(3) b{color:#cbbaff}
+.quest-filter{display:flex;flex-wrap:wrap;gap:6px;margin-top:24px}
+.quest-filter a{font-size:15px;padding:8px 14px;border-radius:10px;color:var(--soft);font-weight:600}
+.quest-filter a:hover{background:var(--raised)}
+.quest-filter a[aria-current]{color:#121216;background:#f5f5f7}
+.quest-group{--tone:#79c2ff}
+.quest-group.Review{--tone:#74e1c5}
+.quest-group.Habits{--tone:#ffb572}
+.quest-group.Treasure{--tone:#d7a6ff}
+.quest-group h2{margin:28px 0 12px;display:flex;align-items:center;gap:12px;font:600 21px/1.4 var(--sans)}
+.quest-group h2 small{font-weight:400}
+.quest-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.quest-card{background:#151518;border:1px solid #ffffff16;border-radius:16px;padding:19px;display:flex;flex-direction:column;gap:15px}
+.quest-card header,.quest-track{display:flex;align-items:center;gap:12px}
+.sigil{display:grid;place-items:center;color:var(--tone);width:44px;height:44px;border-radius:14px;flex:none;background:color-mix(in srgb,var(--tone) 12%,#151518)}
+.sigil .icon{width:24px;height:24px}
+.quest-card h3,.quest-card p{margin:0;line-height:1.35}
+.quest-card h3{font-size:18px;font-weight:630}
+.quest-card header strong{margin-left:auto;color:var(--tone);white-space:nowrap;font-size:14px}
+.quest-track{margin-top:auto}
+.quest-track progress{flex:1;min-width:0}
+.quest-track b{font-size:13px;font-variant-numeric:tabular-nums;white-space:nowrap;font-weight:550}
+.quest-card ol{display:flex;gap:5px;flex-wrap:wrap;list-style:none;margin:0;padding:0}
+.quest-card li{border-radius:6px;background:#242428;padding:4px 7px;font-size:12px;line-height:1.3;font-weight:600;color:#b9bbc1}
+.quest-card .won{background:var(--tone);color:#111216}
+.quest-card .next-goal{box-shadow:inset 0 0 0 1px var(--tone);color:var(--tone)}
+@media(max-width:980px){
+  .trail-layout .trail-stats .loot-link{display:inline-flex}
+  .achievements{padding-top:16px}
+}
+@container (max-width:740px){
+  .quest-grid{grid-template-columns:1fr}
+}
+@container (max-width:620px){
+  .vault{padding:22px 20px 142px;background-size:auto,auto 180px;background-position:center,right bottom;background-image:linear-gradient(to bottom,#101529 calc(100% - 180px),transparent calc(100% - 110px)),url(assets/valley.svg)}
+  .vault-label{font-size:14px;flex-wrap:wrap}
+  .vault-label small{font-size:13px}
+  .check-stats{grid-template-columns:1fr 1fr;row-gap:18px}
+  .check-grid{grid-template-columns:repeat(7,minmax(0,1fr))}
+  .checkins p span{width:100%;margin-top:4px}
+  .quest-filter a{padding:7px 9px;font-size:14px}
+  .quest-card{padding:15px}
+}
+@container (max-width:365px){
+  .vault .trail-rank small{margin-left:0}
+  .vault .trail-rank{gap:4px 10px}
+  .vault .trail-level{font-size:14px}
+  .vault .trail-rank small,.vault .trail-level span{font-size:12px}
+}
+@media(max-width:540px){
+  .trail-stats{flex-wrap:wrap}
+}

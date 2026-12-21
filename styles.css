@@ -1011,9 +1011,7 @@ progress::-moz-progress-bar {
 /* Study variants already contain the final tones. Only adapt plain text captures
    and original paper fallbacks. Never stack a second filter in the zoom viewer. */
 :is(.scan-plate, .scan-frame, .study-figure, .option-image) { background: var(--scan); }
-:root[data-scans="white"] img.native-dark:not(.study-scan) { filter: grayscale(1) invert(1) brightness(1.134); }
-:root[data-scans="dark"] img.native-dark:not(.study-scan) { filter: grayscale(1) contrast(1.31); }
-:root[data-scans="dark"] :is(.scan-plate img, .option-image, .scan-frame img):not(.study-scan, .native-dark) { filter: invert(1) hue-rotate(180deg); }
+.scan-plate:has(.paper-scan),.scan-frame:has(.paper-scan),.option-image.paper-scan { background:#fff; }
 .transcript {
   margin-top: 4px;
 }
