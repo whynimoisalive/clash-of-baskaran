@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#000000">
+  <meta name="color-scheme" content="dark">
+  <title>CS3003 · AI Search · End-Term Practice</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='3' fill='%231f3f8f'/%3E%3Cpath d='M8 23V11l8 8 8-11v15' stroke='white' stroke-width='2' fill='none'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="assets/vendor/katex/katex.min.css">
+  <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="trail.css">
+  <link rel="stylesheet" href="startup.css">
+  <link rel="preload" href="assets/builder-base-baskaran.png" as="image">
+  <script defer src="data/curriculum.js"></script>
+  <script defer src="data/past_papers.js"></script>
+  <script defer src="data/extras.js"></script>
+  <script defer src="data/option_rewrite.js"></script>
+  <script defer src="data/seek_assignments.js"></script>
+  <script defer src="data/seek_keys_a.js"></script>
+  <script defer src="data/seek_keys_b.js"></script>
+  <script defer src="data/seek_keys_c.js"></script>
+  <script defer src="data/option_images.js"></script>
+  <script defer src="data/option_text.js"></script>
+  <script defer src="data/question_fix.js"></script>
+  <script defer src="data/exam_figures_a.js"></script>
+  <script defer src="data/exam_figures_b.js"></script>
+  <script defer src="assets/vendor/katex/katex.min.js"></script>
+  <script defer src="math.js"></script>
+</head>
+<body>
+  <dialog id="startup" aria-label="Clash of Baskaran">
+    <audio id="startup-audio" preload="auto" src="assets/startup-loading.mp3"></audio>
+    <button id="startup-start" type="button" autofocus>
+      <span class="startup-prompt">Click to start</span>
+      <img src="assets/wanna-play.svg" width="344" height="285" alt="" draggable="false" hidden>
+    </button>
+    <button id="startup-skip" type="button" aria-label="Skip loading intro" hidden>
+      <span class="startup-art" aria-hidden="true">
+        <img src="assets/builder-base-baskaran.png" width="2000" height="1126" alt="" draggable="false">
+        <!-- Match the original slot coordinates to the new background's dimensions. -->
+        <svg viewBox="0 0 1673 940" preserveAspectRatio="none" focusable="false">
+          <defs>
+            <linearGradient id="elixir-fill" x2="0" y2="1">
+              <stop stop-color="#97289d"/>
+              <stop offset=".12" stop-color="#df79ed"/>
+              <stop offset=".48" stop-color="#e889f4"/>
+              <stop offset=".54" stop-color="#b227c5"/>
+              <stop offset=".90" stop-color="#aa23bb"/>
+              <stop offset="1" stop-color="#7b1487"/>
+            </linearGradient>
+            <!-- Follow the black slot, leaving the original Loading lettering in front. -->
+            <clipPath id="loading-slot">
+              <path d="M640 782H769V788Q769 790 772 790H889V794Q889 797 894 796L904 794Q912 793 912 787V782H1032Q1038 782 1038 788V805Q1038 811 1032 811H640Q635 811 635 805V788Q635 782 640 782Z"/>
+            </clipPath>
+          </defs>
+          <g clip-path="url(#loading-slot)">
+            <rect class="startup-fill" x="635" y="782" width="403" height="29" rx="5" fill="url(#elixir-fill)"/>
+          </g>
+        </svg>
+      </span>
+    </button>
+    <span class="sr startup-status" role="status"></span>
+  </dialog>
+  <script src="assets/study-clips.js"></script>
+  <script src="sfx.js"></script>
+  <script src="startup.js"></script>
+  <a href="#main" class="skip">Skip to practice</a>
+  <header class="mast"><div class="wrap mast-inner">
+    <button id="sidebar-toggle" class="tool" data-act="toggle-sidebar" aria-controls="study-sidebar" aria-label="Hide sidebar" hidden>
+      <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><rect x="2.5" y="4" width="19" height="16" rx="3"/><path d="M9 4v16"/><path class="side-pane" fill="currentColor" stroke="none" d="M5.5 5H8v14H5.5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2Z"/></svg>
+    </button>
+    <a href="#home" class="brand" aria-label="CS3003 AI Search, practice home">
+      <svg aria-hidden="true" viewBox="0 0 28 28" width="26" height="26" fill="none">
+        <path d="M4 22 14 5l10 17H4l10-7 10 7M14 5v10" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/>
+        <g fill="currentColor"><circle cx="4" cy="22" r="3"/><circle cx="14" cy="5" r="3"/><circle cx="24" cy="22" r="3"/></g>
+        <circle cx="14" cy="15" r="2.5" fill="#b5edff"/>
+      </svg>
+      <strong>AI Search</strong><span class="course-code">CS3003</span>
+    </a>
+    <nav aria-label="Tools"><button data-act="search" class="tool" aria-label="Find a question"><span data-icon="search"></span><span class="tool-word">Find a question</span></button><button data-act="keys" class="tool" aria-label="Keyboard shortcuts" title="Keyboard shortcuts (?)"><span data-icon="keyboard"></span></button><button id="reward-sound" data-act="toggle-sound" class="tool" aria-label="Reward sounds" aria-pressed="false"></button><button data-act="settings" class="tool" aria-label="Settings" title="Settings"><span data-icon="settings"></span></button></nav>
+  </div></header>
+  <aside id="stale-tab" class="wrap stale-tab" aria-label="Progress storage" hidden><span role="status">Open in another tab - Reload to continue here</span> <button class="quiet" data-act="reload">Reload</button></aside>
+  <main id="main" class="wrap" tabindex="-1"><noscript>Turn on JavaScript to open the offline question bank.</noscript></main>
+  <dialog id="dialog" aria-labelledby="dialog-title"></dialog>
+  <div id="announce" class="sr" role="status"></div>
+  <div id="toast" role="status"></div>
+  <div id="reward" role="status" aria-atomic="true"></div>
+  <script defer src="data/option_rewrite_2.js"></script>
+  <script defer src="data/exam_figures_c.js"></script>
+  <script defer src="data/seek_keys_fix.js"></script>
+  <script defer src="data/seek_refs.js"></script>
+  <script defer src="data/breakdown_rewrite_a.js"></script>
+  <script defer src="data/breakdown_rewrite_b.js"></script>
+  <script defer src="data/content_fix.js"></script>
+  <script defer src="study-plan.js"></script>
+  <script defer src="theory.js"></script>
+  <script defer src="lesson-outlines.js"></script>
+  <script defer src="review.js"></script>
+  <script defer src="trail.js"></script>
+  <script defer src="scan-viewer.js"></script>
+  <script defer src="app.js"></script>
+</body>
+</html>

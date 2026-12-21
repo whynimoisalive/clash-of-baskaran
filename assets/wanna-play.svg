@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 344 285" fill="#fff" fill-rule="evenodd">
+  <title>WAN NAP LAY</title>
+  <defs>
+    <path id="a" d="M0 90V68H8V16L24 0H86L102 16V68H110V90H61V68H66V58H44V68H49V90ZM44 22V40H66V22Z"/>
+    <path id="n" d="M0 0H45L72 40V22H65V0H110V22H103V90H72L38 42V68H45V90H0V68H7V22H0Z"/>
+    <path id="p" d="M0 0H94L110 16V39L94 55H45V68H55V90H0V68H9V22H0ZM45 22V39H76V22Z"/>
+  </defs>
+  <path d="M0 0H33V58H41V16H69V58H77V0H110V22H104V75L89 90H62L55 81L48 90H21L6 75V22H0Z"/>
+  <use href="#a" x="117"/>
+  <use href="#n" x="234"/>
+  <use href="#n" y="97.5"/>
+  <use href="#a" x="117" y="97.5"/>
+  <use href="#p" x="234" y="97.5"/>
+  <path transform="translate(0 195)" d="M0 0H55V22H45V67H75V38H110V79L99 90H0V68H9V22H0Z"/>
+  <use href="#a" x="117" y="195"/>
+  <path transform="translate(234 195)" d="M0 0H50V22H44L55 39L66 22H60V0H110V22H102L74 57V68H83V90H27V68H36V57L8 22H0Z"/>
+</svg>
