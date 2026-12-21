@@ -108,9 +108,10 @@ window.createRewards=({getState,plan,day,bank,familyIds,earnsXP,hasAnswer,revisi
       let cap=i===2?50:1000;
       while(n>cap)cap*=2;
       const label=money[i]+": "+fmt(n)+" / "+fmt(cap);
+      const number='<span class="loot-digits">'+digits(n)+'</span>';
       return '<span class="loot-row loot-'+i+'" title="'+label+'"><span class="sr">'+label+'</span>'+
-        '<span class="loot-track" aria-hidden="true"><span style="--fill:'+n/cap+'"></span></span>'+
-        '<span class="loot-digits" aria-hidden="true">'+digits(n)+'</span><span class="loot-icon"></span></span>';
+        '<span class="loot-track" aria-hidden="true"><span class="loot-fill" style="--fill:'+n/cap+'">'+number+'</span>'+number+'</span>'+
+        '<span class="loot-icon"></span></span>';
     }).join("");
     document.querySelector(".mast .wallet").innerHTML=meters+'<span class="sr">Achievements</span>';
   }
@@ -175,9 +176,10 @@ window.createRewards=({getState,plan,day,bank,familyIds,earnsXP,hasAnswer,revisi
           if(!gain)return;
           document.querySelectorAll(".loot-"+i).forEach(el=>{
             el.querySelector(".loot-icon").animate([{transform:"scale(1)"},{transform:"scale(1.2)"},{transform:"scale(1)"}],350);
-            const bar=el.querySelector(".loot-track span");
+            const bar=el.querySelector(".loot-fill");
             let cap=i===2?50:1000;while(stats.amount[i]>cap)cap*=2;
-            bar.animate([{transform:"scaleX("+before.amount[i]/cap+")"},{transform:"scaleX("+stats.amount[i]/cap+")"}],{duration:460,easing:"ease-out"});
+            const frame=value=>({clipPath:"inset(0 0 0 "+(100-value/cap*100)+"%)"});
+            bar.animate([frame(before.amount[i]),frame(stats.amount[i])],{duration:460,easing:"ease-out"});
           });
         });
       });
