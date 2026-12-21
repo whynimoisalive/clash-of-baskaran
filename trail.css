@@ -364,9 +364,5 @@ main.wrap:has(.trail-layout){width:min(1320px,calc(100% - 64px))}
 }
 /* Stems use scalable text where possible. Preserve the original scan toggle. */
 :root[data-scans="dark"]{--scan:#000}
-:root[data-scans="dark"] .scan-plate img,:root[data-scans="dark"] img.option-image{filter:grayscale(1) contrast(1.55);outline:none}
-:root[data-scans="dark"] img.original-scan{filter:invert(1) grayscale(1) contrast(1.55)}
 :root[data-scans="dark"] .scanned .transcript[open] .prose{background:#000;color:#fff;padding:18px 20px;border-radius:6px;line-height:1.6;font-size:19px}
 :root[data-scans="dark"] .scanned .transcript[open] .prose :is(p,li){color:inherit}
-:root[data-scans="white"] :is(.scan-plate,.option-image){background:#fff;filter:none}
-:root[data-scans="white"] img.native-dark{filter:invert(1) contrast(1.3)}

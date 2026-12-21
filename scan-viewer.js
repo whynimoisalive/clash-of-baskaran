@@ -5,6 +5,7 @@
   const panels={
     "W02-GA2/C02":[2293,354,2148],
     "W02-GA2/C03":[2294,444,2238],
+    "W02-PA04/C01":[2018,666,1962,1926],
     "W02-PA09/C03":[2656,354,2376],
     "W02-PA10/C01":[1582,444,1348],
     "W02-PA12/C01":[2214,354,2024],
@@ -50,10 +51,10 @@
 
   // Both the question and the viewer use the same crop, scaled to their own width.
   window.scanPanel=function(src,media){
-    const key=src?.match(/^assets\/img\/seek\/(.+)\.png$/)?.[1];
+    const key=src?.match(/^assets\/(?:img|study\/(?:white|dark))\/seek\/(.+)\.(?:png|webp)$/)?.[1];
     const bounds=panels[key];
     if(!bounds||media&&(media.naturalWidth!==2120||media.naturalHeight!==bounds[0]))return null;
-    const width=2038,height=bounds[2]-bounds[1];
+    const width=bounds[3]||2038,height=bounds[2]-bounds[1];
     return {width,height,style:"aspect-ratio:"+width+"/"+height+
       ";--crop-width:"+100*2120/width+"%;--crop-left:"+(-100*48/width)+"%;--crop-top:"+(-100*bounds[1]/height)+"%"};
   };

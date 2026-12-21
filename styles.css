@@ -973,6 +973,16 @@ progress::-moz-progress-bar {
   fill: var(--ink);
   background: transparent !important;
 }
+.vector {
+  --graph-secondary: #a4a4a4;
+}
+:root[data-scans="white"] {
+  --scan: #fff;
+}
+:root[data-scans="white"] .vector {
+  --ink: #111;
+  --graph-secondary: #767676;
+}
 .vector :is(text, tspan) {
   fill: var(--ink);
 }
@@ -993,20 +1003,17 @@ progress::-moz-progress-bar {
 .vector [fill="#41413e" i] {
   fill: var(--ink);
 }
-.vector [fill="#cfcfcf" i] {
-  fill: #5d5d5d;
-}
+.vector [fill="#cfcfcf" i] { fill: var(--graph-secondary); }
+.vector [stroke="#cfcfcf" i] { stroke: var(--graph-secondary); }
 .vector text {
   font-family: var(--sans);
 }
-:root:not([data-scans="white"]) img.original-scan {
-  filter: invert(1) grayscale(1);
-}
-:root[data-scans="white"] .scan-plate,
-:root[data-scans="white"] .option-image {
-  background: var(--white-paper);
-  filter: none;
-}
+/* Study variants already contain the final tones. Only adapt plain text captures
+   and original paper fallbacks. Never stack a second filter in the zoom viewer. */
+:is(.scan-plate, .scan-frame, .study-figure, .option-image) { background: var(--scan); }
+:root[data-scans="white"] img.native-dark:not(.study-scan) { filter: grayscale(1) invert(1) brightness(1.134); }
+:root[data-scans="dark"] img.native-dark:not(.study-scan) { filter: grayscale(1) contrast(1.31); }
+:root[data-scans="dark"] :is(.scan-plate img, .option-image, .scan-frame img):not(.study-scan, .native-dark) { filter: invert(1) hue-rotate(180deg); }
 .transcript {
   margin-top: 4px;
 }
@@ -1656,9 +1663,6 @@ dialog.zoom-dialog {
   outline: none;
 }
 .scan-frame svg { display: block; width: 100% !important; height: 100% !important; max-width: none !important; }
-:root[data-scans="dark"] .scan-frame.panel img { filter: invert(1) grayscale(1) contrast(1.35); }
-:root[data-scans="dark"] .scan-frame img[src^="assets/img_dark/"] { filter: grayscale(1) brightness(1.65) contrast(1.15); }
-:root[data-scans="white"] .scan-frame.panel img { filter: none; }
 
 /* Use the available sheet width, which changes when the study sidebar opens. */
 .study-passage { container-type: inline-size; }
@@ -2106,9 +2110,6 @@ dialog.zoom-dialog {
 }
 .transcript[open] .when-text {
   display: inline-flex;
-}
-:root[data-scans="white"] img.native-dark {
-  filter: invert(0.93) hue-rotate(180deg);
 }
 .palette {
   display: block;

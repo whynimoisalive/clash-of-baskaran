@@ -7,10 +7,18 @@
   <meta name="color-scheme" content="dark">
   <title>CS3003 · AI Search · End-Term Practice</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='3' fill='%231f3f8f'/%3E%3Cpath d='M8 23V11l8 8 8-11v15' stroke='white' stroke-width='2' fill='none'/%3E%3C/svg%3E">
-  <link rel="stylesheet" href="assets/vendor/katex/katex.min.css">
-  <link rel="stylesheet" href="styles.css">
-  <link rel="stylesheet" href="trail.css">
-  <link rel="stylesheet" href="startup.css">
+  <style>
+    html { background:#000 }
+    #boot { position:fixed; inset:0; z-index:2147483647; display:grid; place-content:center;
+      text-align:center; padding:24px; background:#000; color:#fff; cursor:wait;
+      font:600 clamp(20px,2vw,30px)/1.32 system-ui,sans-serif; letter-spacing:-.025em }
+    #boot small { display:block; margin-top:9px; font:400 clamp(15px,1.2vw,19px)/1.5 system-ui,sans-serif; color:#ccc }
+    #boot::after { content:""; justify-self:center; width:32px; height:3px; border-radius:3px; background:#bb92ff; margin-top:24px }
+    @media (prefers-reduced-motion:no-preference) {
+      #boot::after { animation:boot-wait 1s ease-in-out infinite alternate }
+      @keyframes boot-wait { to { transform:scaleX(1.9); opacity:.5 } }
+    }
+  </style>
   <link rel="preload" href="assets/builder-base-baskaran.png" as="image">
   <script defer src="data/curriculum.js"></script>
   <script defer src="data/past_papers.js"></script>
@@ -29,10 +37,24 @@
   <script defer src="math.js"></script>
 </head>
 <body>
+  <div id="boot" role="status">Good things are coming up for you.<small>Be patient, be a good boy/girl.</small></div>
+  <script>
+    try {
+      if(localStorage.getItem("cs3003_resources_ready"))document.getElementById("boot").textContent="Loading…";
+    } catch {}
+    window.addEventListener("load",()=>{
+      const boot=document.getElementById("boot");
+      if(boot&&!boot.dataset.initialized)boot.textContent="Couldn’t load the study plan. Please refresh to try again.";
+    },{once:true});
+  </script>
+  <link rel="stylesheet" href="assets/vendor/katex/katex.min.css">
+  <link rel="stylesheet" href="styles.css?v=scan2">
+  <link rel="stylesheet" href="trail.css?v=scan2">
+  <link rel="stylesheet" href="startup.css">
   <dialog id="startup" aria-label="Clash of Baskaran">
     <audio id="startup-audio" preload="auto" src="assets/startup-loading.mp3"></audio>
     <button id="startup-start" type="button" autofocus>
-      <span class="startup-prompt">Click to start</span>
+      <span class="startup-prompt">Click to play</span>
       <img src="assets/wanna-play.svg" width="344" height="285" alt="" draggable="false" hidden>
     </button>
     <button id="startup-skip" type="button" aria-label="Skip loading intro" hidden>
@@ -64,7 +86,7 @@
   </dialog>
   <script src="assets/study-clips.js"></script>
   <script src="sfx.js"></script>
-  <script src="startup.js"></script>
+  <script src="startup.js?v=boot2"></script>
   <a href="#main" class="skip">Skip to practice</a>
   <header class="mast"><div class="wrap mast-inner">
     <button id="sidebar-toggle" class="tool" data-act="toggle-sidebar" aria-controls="study-sidebar" aria-label="Hide sidebar" hidden>
@@ -98,7 +120,8 @@
   <script defer src="lesson-outlines.js"></script>
   <script defer src="review.js"></script>
   <script defer src="trail.js"></script>
-  <script defer src="scan-viewer.js"></script>
-  <script defer src="app.js"></script>
+  <script defer src="assets/study/index.js"></script>
+  <script defer src="scan-viewer.js?v=scan2"></script>
+  <script defer src="app.js?v=scan2"></script>
 </body>
 </html>

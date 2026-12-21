@@ -639,10 +639,16 @@
         return btn("begin",'<span class="set-no">'+pad(i+1)+'</span><span class="index-text"><strong>'+(long?'Long problem':'Set '+(i+1))+'</strong><small>'+ids.length+' question'+(ids.length===1?'':'s')+'</small></span>'+score+icon("next"),"index-row set-row",'data-k="'+esc(k)+'" data-i="'+i+'"');
       }).join("")+'</div>':'<div class="filter-empty"><p>No '+filter.toLowerCase()+' questions in this track.</p>'+btn("filter","Show all questions","quiet",'data-filter="All"')+'</div>'):emptyList(k==="flagged"?"Nothing flagged yet":"No mistakes to retry",k==="flagged"?"Flag a question on its exam sheet to keep it here.":"Questions you miss appear here until you solve them correctly."));
   }
-  const scanSrc=src=>src.startsWith("assets/img/seek/")?src:src.replace(/^assets\/img\//,"assets/"+(state.scans==="white"?"img_clean":"img_dark")+"/");
+  function scanSrc(src){
+    // Paper originals are already white. Only mixed dark screenshots need a white variant.
+    const key=src.replace(/^assets\/img\//,"").replace(/\.(png|jpe?g)$/i,"");
+    if(!window.studyScans?.has(key)||state.scans==="white"&&!key.startsWith("seek/"))return src;
+    return "assets/study/"+state.scans+"/"+key+".webp";
+  }
   function scanImage(src,alt,cls=""){
-    const chosen=scanSrc(src);
-    return '<img class="'+cls+(src.startsWith("assets/img/seek/")?' seek-scan':'')+(nativeScans.has(src)?' native-dark':chosen===src?' original-scan':'')+'" src="'+esc(chosen)+'" '+(chosen!==src?'data-fallback="'+esc(src)+'" ':"")+'alt="'+esc(alt)+'">';
+    const chosen=scanSrc(src),native=nativeScans.has(src),variant=chosen!==src;
+    const classes=[cls,src.startsWith("assets/img/seek/")?"seek-scan":"",native?"native-dark":"",variant?"study-scan":""];
+    return '<img class="'+classes.filter(Boolean).join(" ")+'" src="'+esc(chosen)+'" '+(variant?'data-fallback="'+esc(src)+'" ':"")+'alt="'+esc(alt)+'">';
   }
   const picture=(src,alt)=>'<div class="scan-window"><button class="image-button scan-plate" data-act="zoom" aria-label="'+esc("Enlarge: "+alt)+'">'+scanImage(src,alt)+'</button></div>';
   const hasPass=q=>q.images.length||q.passage||fig(q);
@@ -1240,9 +1246,9 @@
       $("#preview-sound").disabled=!state.sound;
     }
     if(["shortcuts","effects"].includes(e.target.id)){state[e.target.id]=e.target.checked;save();}
-    if(e.target.name==="scans"){state.scans=e.target.value;save();redraw();}
+    if(e.target.name==="scans"){state.scans=e.target.value;save();render();}
   });
-  document.addEventListener("error",e=>{const img=e.target;if(img instanceof HTMLImageElement&&img.dataset.fallback){const src=img.dataset.fallback;delete img.dataset.fallback;img.classList.add("original-scan");img.src=src;}},true);
+  document.addEventListener("error",e=>{const img=e.target;if(img instanceof HTMLImageElement&&img.dataset.fallback){const src=img.dataset.fallback;delete img.dataset.fallback;img.classList.remove("study-scan");img.src=src;}},true);
   document.addEventListener("keydown",e=>{
     if(readOnly||e.defaultPrevented||e.ctrlKey||e.metaKey||e.altKey||e.isComposing||dlg.open||$("#startup").open||e.repeat)return;
     const target=e.target,typing=target.matches("textarea,input:not([type=radio]):not([type=checkbox]),[contenteditable=true]"),{s,q,r,j}=live();

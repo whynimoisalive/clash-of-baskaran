@@ -1,6 +1,7 @@
 (()=>{
   const screen=document.getElementById("startup");
-  if(!screen.showModal)return;
+  const boot=document.getElementById("boot");
+  if(!screen.showModal){boot.remove();return;}
   const start=document.getElementById("startup-start");
   const skip=document.getElementById("startup-skip");
   const audio=document.getElementById("startup-audio");
@@ -33,17 +34,23 @@
     if(event.key==="Tab")screen.classList.add("keyboard");
     if(event.repeat&&(event.key==="Enter"||event.key===" "))event.preventDefault();
   });
-  screen.showModal();
-  // Decode both images while the start prompt is waiting for input.
-  start.querySelector("img").decode?.().catch(()=>{});
-  skip.querySelector("img").decode?.().catch(()=>{});
-  // A failed study-plan initialization must not leave a permanent overlay.
-  closeTimer=setTimeout(close,5000);
-  function ready(state){
+  // Keep the noninteractive message up while deferred scripts and artwork load.
+  const artwork=Promise.allSettled([start,skip].map(button=>button.querySelector("img").decode?.()));
+  const soundReady=new Promise(resolve=>{
+    if(audio.readyState>=3||audio.error)return resolve();
+    audio.addEventListener("canplay",resolve,{once:true});
+    audio.addEventListener("error",resolve,{once:true});
+  });
+  async function ready(state){
     preferences=state;
-    if(!screen.open)return;
-    if(!started)clearTimeout(closeTimer);
-    if(state.activeMock)close();
+    boot.dataset.initialized="true";
+    if(state.activeMock){boot.remove();return;}
+    await artwork;
+    // Some mobile browsers won't buffer audio before a gesture.
+    if(state.sound!==false&&audio.readyState<3)await Promise.race([soundReady,new Promise(r=>setTimeout(r,1800))]);
+    screen.showModal();
+    boot.remove();
+    try{localStorage.setItem("cs3003_resources_ready","1");}catch{}
   }
   function showLoading(fillMs){
     screen.style.setProperty("--fill-time",Math.max(1,fillMs)+"ms");
@@ -80,13 +87,6 @@
   start.addEventListener("click",event=>{
     if(started)return requestSkip(event);
     started=true;
-    // A fast click can arrive before the deferred question bank has initialized.
-    // Keep that gesture for playback, even then, and respect the saved mute.
-    if(!preferences){
-      try{preferences=JSON.parse(localStorage.getItem("cs3003_17_day_plan_v1"));}catch{}
-    }
-    if(preferences?.activeMock){close();return;}
-    clearTimeout(closeTimer);
     const still=preferences?.effects===false||matchMedia("(prefers-reduced-motion: reduce)").matches;
     screen.classList.toggle("still",still);
     start.setAttribute("aria-label","Skip startup intro");
