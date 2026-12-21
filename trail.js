@@ -117,7 +117,7 @@ window.createTrail=({plan,revision,rewards,bank,getState,icon,icons,esc,link,btn
         '<span><span class="sr">Day </span>'+two(t.number)+'</span><b>'+esc(t.name)+'</b>'+(done?icon("medal"):"")+icon("down")+'</summary>'+
         (here?dayContents(t,current):"")+'</details>';
     }).join("");
-    return '<aside class="trail-side" data-branch="'+(selected?.number||0)+':'+current+'">'+rewards.meters()+
+    return '<aside class="trail-side" data-branch="'+(selected?.number||0)+':'+current+'">'+
       '<nav aria-label="Plan navigation">'+link("home",icon("compass")+"Practice desk")+'<a href="#plan" '+(!selected&&!location.hash.startsWith("#achievements")?'aria-current="page"':'')+'>'+icon("map")+'Study plan</a>'+
       '<a href="#achievements" '+(location.hash.startsWith("#achievements")?'aria-current="page"':'')+'>'+icon("trophy")+'Achievements</a>'+link("track/mistakes",icon("retry")+"Mistakes")+link("track/flagged",icon("flag")+"Flagged")+
       '<h2>Jump to day</h2>'+days+'</nav></aside>';
@@ -140,7 +140,7 @@ window.createTrail=({plan,revision,rewards,bank,getState,icon,icons,esc,link,btn
       '<'+heading+'>'+esc(t.name)+'</'+heading+'>'+
       '<div class="daily-target"><strong>'+target+'</strong><span>'+(n-remain)+' / '+n+' checked</span></div>'+
       '<progress aria-label="Day '+t.number+' questions checked" max="'+n+'" value="'+(n-remain)+'"></progress>'+
-      '<div class="actions">'+action+secondary+'</div></div></section>'+rewards.meters();
+      '<div class="actions">'+action+secondary+'</div></div></section>';
   }
   function act(a,data){
     const t=plan[Number(data.day)-1];

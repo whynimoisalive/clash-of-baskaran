@@ -103,7 +103,7 @@ window.createRewards=({getState,plan,day,bank,familyIds,earnsXP,hasAnswer,revisi
   function digits(amount){
     return fmt(amount).split("").map(n=>n===","?'<b></b>':'<i class="loot-d'+n+'"></i>').join("");
   }
-  function meters(stats=totals()){
+  function renderMeters(stats){
     const meters=stats.amount.map((n,i)=>{
       let cap=i===2?50:1000;
       while(n>cap)cap*=2;
@@ -112,7 +112,7 @@ window.createRewards=({getState,plan,day,bank,familyIds,earnsXP,hasAnswer,revisi
         '<span class="loot-track" aria-hidden="true"><span style="--fill:'+n/cap+'"></span></span>'+
         '<span class="loot-digits" aria-hidden="true">'+digits(n)+'</span><span class="loot-icon"></span></span>';
     }).join("");
-    return '<a href="#achievements" class="wallet" title="View resources and achievements">'+meters+'<span class="sr">Achievements</span></a>';
+    document.querySelector(".mast .wallet").innerHTML=meters+'<span class="sr">Achievements</span>';
   }
   function seriesCard(r){
     const {art,task,goals,value,name,earned,target}=r,done=earned===goals.length;
@@ -159,7 +159,7 @@ window.createRewards=({getState,plan,day,bank,familyIds,earnsXP,hasAnswer,revisi
   function refresh(silent=false){
     const stats=totals(),before=previous;
     previous=stats;
-    if(!before||silent)return {};
+    if(!before||silent){renderMeters(stats);return {};}
     const gains=stats.amount.map((n,i)=>n-before.amount[i]);
     const detail=gains.map((n,i)=>n>0?"+"+fmt(n)+" "+money[i].toLowerCase():"").filter(Boolean).join(" · ");
     const cue=gains[2]?"dark":gains[0]?"correct":gains[1]?"elixir":null;
@@ -169,7 +169,7 @@ window.createRewards=({getState,plan,day,bank,familyIds,earnsXP,hasAnswer,revisi
       toast("Unlocked: "+r.name+" · "+fmt(r.goals[r.earned-1])+(newRows.length>1?"  +"+(newRows.length-1)+" more":""));
     }
     if(detail){
-      document.querySelectorAll("a.wallet").forEach(node=>node.outerHTML=meters(stats));
+      renderMeters(stats);
       if(getState().effects&&!matchMedia("(prefers-reduced-motion: reduce)").matches)requestAnimationFrame(()=>{
         gains.forEach((gain,i)=>{
           if(!gain)return;
@@ -251,5 +251,5 @@ window.createRewards=({getState,plan,day,bank,familyIds,earnsXP,hasAnswer,revisi
     }
     setInterval(tick,10000);
   }
-  return {checkIn,meters,page,refresh,start,restart,tick};
+  return {checkIn,page,refresh,start,restart,tick};
 };
