@@ -124,6 +124,16 @@
     q.group=q.images.join("|")||((q.passage&&(kind==="pastPaper"||kind==="assignments"))?source+":"+q.passage:id);
     return q;
   }
+  // Apply wording after key/edition normalization. The original grouping, option
+  // positions and accepted answers must stay stable for saved attempts and sets.
+  function standalone(q) {
+    const edit=window.STANDALONE?.[q.id];
+    if(!edit)return;
+    const {options,...fields}=edit;
+    Object.assign(q,fields);
+    if(edit.prompt)q.amendedPrompt=true;
+    if(options)q.choices=q.choices.map((choice,i)=>({...choice,text:options[i]}));
+  }
   function add(p,kind,source,extra={}) {
     const id=extra.id||p.qid||p.id,override=["practice","mock","traps"].includes(kind)&&window.OPTION_REWRITE?.[p.qid||id];
     let q;if(override&&Array.isArray(override.options)&&Array.isArray(override.correctIndices)){
@@ -150,6 +160,8 @@
       if(parts)q.guideEdition=fingerprint(parts);
       q.group=q.images.join("|")||((q.passage&&(kind==="pastPaper"||kind==="assignments"))?source+":"+q.passage:id);
     }
+    standalone(q);
+    q.breakdown.forEach(standalone);
     bank.set(id,q);counts[kind]++;return q;
   }
   const groupQs = qs => {
@@ -672,12 +684,19 @@
         '<span class="scan-frame panel" style="'+panel.style+'">'+scanImage(q.images[0],"Passage figure")+'</span></button></div></details>';
     }
     const body=(q.images.length?q.images.map((img,i)=>picture(img,(i===0?q.passage:"")||("Passage figure "+(i+1)))).join(""):"")+
-      (q.images.length&&q.passage?(q.term==="2026T3Q2"||q.amendedPassage?'<div class="prose scan-caption">'+prose(q.passage)+'</div>':transcript(q.passage,"Read passage as text")):"")+
+      (q.images.length&&q.passage?(q.term==="2026T3Q2"||q.amendedPassage||window.STANDALONE?.[q.id]?.passage?'<div class="prose scan-caption">'+prose(q.passage)+'</div>':transcript(q.passage,"Read passage as text")):"")+
       (q.passage&&!q.images.length?'<div class="prose">'+prose(q.passage)+'</div>':"")+
       (svg?'<button class="image-button vector" data-act="zoom" aria-label="Enlarge question diagram">'+svg+'</button>':"");
     return '<details class="passage" '+(open?'open':'')+'><summary><span>'+name+'</span>'+icon("down")+'</summary><div class="pass-content '+(q.images.length?'scanned':'')+'">'+body+'</div></details>';
   }
   function references(q){
+    if(q.extraFigure){
+      const panel=window.scanPanel(q.extraFigure);
+      if(panel)return '<div class="pass-content study-layout"><div class="prose">'+esc(q.figureLabel)+'</div>'+
+        '<button class="image-button study-figure" data-act="zoom" aria-label="'+esc("Enlarge: "+q.figureLabel)+'" aria-haspopup="dialog">'+
+        '<span class="scan-frame panel" style="'+panel.style+'">'+scanImage(q.extraFigure,q.figureLabel)+'</span></button></div>';
+    }
+    if(window.STANDALONE?.[q.id])return "";
     return [...new Set(list(window.SEEK_REFS?.[q.sourceId||q.id]))].filter(id=>id!==q.id&&bank.has(id)).map(id=>{
       const ref=bank.get(id),label="Reference: Q"+ref.num;
       // Never import marks/keys or a legacy portal scan that reveals them.
