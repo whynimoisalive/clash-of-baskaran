@@ -100,17 +100,39 @@ window.createRewards=({getState,plan,day,bank,familyIds,earnsXP,hasAnswer,revisi
   }
   const count=series=>series.reduce((n,r)=>n+r.earned,0);
   const duration=ms=>ms<60000?Math.floor(ms/1000)+"s":(ms>=3600000?Math.floor(ms/3600000)+"h ":"")+Math.floor(ms/60000)%60+"m";
-  function digits(amount){
-    return fmt(amount).split("").map(n=>n===","?'<b></b>':'<i class="loot-d'+n+'"></i>').join("");
+  // Scalable numeral outlines based on the supplied HUD. Units: advance, then a 27-unit high face.
+  const figures=[
+    [26,"M5 0H19Q24 2 24 11V17Q24 24 20 27H4Q0 24 0 17V10Q0 3 5 0ZM8.7 8V19.5Q12 20.5 15.3 19.5V8Q12 7 8.7 8Z"],
+    [13,"M0 1L11 0V27H2V7H0Z"],
+    [22,"M1 1Q9 -1 17 1Q20 3 20 10L19 13L7 19H20V26Q11 28 0 26V16L12 9V8H1Z"],
+    [22,"M1 1Q9 -1 17 1Q20 3 20 9L15 13Q20 14 20 18V23Q15 27 1 27L0 20L11 18V17H5V11L11 9V8H1Z"],
+    [26,"M8 0H22V15H24V22H22V27H13V22H0V15ZM8 15H13V6Z"],
+    [22,"M2 0H20V8H8V10Q17 9 20 14V23Q15 27 1 27L0 20L11 19V17L0 16Z"],
+    [23,"M20 0V7Q10 7 9 11L19 10Q22 15 20 24Q17 27 4 27Q0 24 0 16Q0 1 20 0ZM8 16V21H13V16Z"],
+    [22,"M0 1Q10 -1 20 1V8L10 27H1L11 9H0Z"],
+    [24,"M3 1Q11 -1 19 1Q22 3 21 10L18 13Q23 15 22 22Q21 28 4 27Q0 26 0 19Q0 15 4 13L1 10Q0 4 3 1ZM9 6V11H13V6ZM8 16V21H14V16Z"],
+    [23,"M3 0H18Q21 3 21 12Q21 26 1 27V20Q10 20 12 16L2 17Q-2 8 3 0ZM8 6V11H13V6Z"]
+  ];
+  function digits(amount,index){
+    const id="balance-"+index;
+    let x=0,paths="";
+    for(const char of fmt(amount)){
+      if(char===","){x+=9;continue;}
+      const [advance,d]=figures[char];
+      paths+='<path transform="translate('+x+' 0)" d="'+d+'"/>';
+      x+=advance+0.6;
+    }
+    return '<svg class="loot-digits" viewBox="-2 -2 '+(x+2)+' 36" preserveAspectRatio="xMaxYMid meet">'+
+      '<defs><g id="'+id+'">'+paths+'</g></defs>'+
+      '<use href="#'+id+'" y="3.6" fill="#0c090e"/><use href="#'+id+'" fill="white"/></svg>';
   }
   function renderMeters(stats){
     const meters=stats.amount.map((n,i)=>{
       let cap=i===2?50:1000;
       while(n>cap)cap*=2;
       const label=money[i]+": "+fmt(n)+" / "+fmt(cap);
-      const number='<span class="loot-digits">'+digits(n)+'</span>';
       return '<span class="loot-row loot-'+i+'" title="'+label+'"><span class="sr">'+label+'</span>'+
-        '<span class="loot-track" aria-hidden="true"><span class="loot-fill" style="--fill:'+n/cap+'">'+number+'</span>'+number+'</span>'+
+        '<span class="loot-track" aria-hidden="true"><span class="loot-fill" style="--fill:'+n/cap+'"></span>'+digits(n,i)+'</span>'+
         '<span class="loot-icon"></span></span>';
     }).join("");
     document.querySelector(".mast .wallet").innerHTML=meters+'<span class="sr">Achievements</span>';
