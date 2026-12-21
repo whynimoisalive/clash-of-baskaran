@@ -45,9 +45,12 @@
     preferences=state;
     boot.dataset.initialized="true";
     if(state.activeMock){boot.remove();return;}
+    boot.advance(90);
     await artwork;
+    boot.advance(95);
     // Some mobile browsers won't buffer audio before a gesture.
     if(state.sound!==false&&audio.readyState<3)await Promise.race([soundReady,new Promise(r=>setTimeout(r,1800))]);
+    await boot.complete();
     screen.showModal();
     boot.remove();
     try{localStorage.setItem("cs3003_resources_ready","1");}catch{}
