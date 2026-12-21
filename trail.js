@@ -51,9 +51,8 @@ window.createTrail=({plan,revision,rewards,bank,getState,icon,icons,esc,link,btn
       (ids.length?from+' · '+n+' / '+ids.length+' reviewed · separate from new questions':'Check a question on an earlier day to unlock this round.')+'</p></div>'+
       (ids.length?btn("recall",done?"See results":session?(n===ids.length?"Finish review":"Resume review"):"Review "+ids.length,"button",'data-day="'+t.number+'"'):"")+'</section>';
   }
-  const hudIcon=name=>'<span class="hud-icon '+name+'" aria-hidden="true"></span>';
   function stats(){
-    return '<div class="trail-stats"><span>'+icon("flame")+streak()+' day streak</span>'+link("achievements",hudIcon("cup")+"Achievements","loot-link")+'</div>';
+    return '<div class="trail-stats"><span>'+icon("flame")+streak()+' day streak</span>'+link("achievements",icon("trophy")+"Achievements","loot-link")+'</div>';
   }
   const two=n=>String(n).padStart(2,"0");
   function sessionList(t,current=-1){
@@ -119,12 +118,12 @@ window.createTrail=({plan,revision,rewards,bank,getState,icon,icons,esc,link,btn
         (here?dayContents(t,current):"")+'</details>';
     }).join("");
     return '<aside class="trail-side" data-branch="'+(selected?.number||0)+':'+current+'">'+
-      '<nav aria-label="Plan navigation">'+link("home",icon("compass")+"Practice desk")+'<a href="#plan" '+(!selected&&!location.hash.startsWith("#achievements")?'aria-current="page"':'')+'>'+hudIcon("notes")+'Study plan</a>'+
-      '<a href="#achievements" '+(location.hash.startsWith("#achievements")?'aria-current="page"':'')+'>'+hudIcon("cup")+'Achievements</a>'+link("track/mistakes",icon("retry")+"Mistakes")+link("track/flagged",icon("flag")+"Flagged")+
+      '<nav aria-label="Plan navigation">'+link("home",icon("compass")+"Practice desk")+'<a href="#plan" '+(!selected&&!location.hash.startsWith("#achievements")?'aria-current="page"':'')+'>'+icon("map")+'Study plan</a>'+
+      '<a href="#achievements" '+(location.hash.startsWith("#achievements")?'aria-current="page"':'')+'>'+icon("trophy")+'Achievements</a>'+link("track/mistakes",icon("retry")+"Mistakes")+link("track/flagged",icon("flag")+"Flagged")+
       '<h2>Jump to day</h2>'+days+'</nav></aside>';
   }
   function shell(html,selected,current=-1){
-    return '<div class="trail-layout">'+sidebar(selected,current)+'<div class="trail-content">'+btn("trail-menu",hudIcon("notes")+"Navigate plan","button trail-menu",'aria-haspopup="dialog" data-i="'+current+'" data-day="'+(selected?.number||"")+'"') +html+'</div></div>';
+    return '<div class="trail-layout">'+sidebar(selected,current)+'<div class="trail-content">'+btn("trail-menu",icon("map")+"Navigate plan","button trail-menu",'aria-haspopup="dialog" data-i="'+current+'" data-day="'+(selected?.number||"")+'"') +html+'</div></div>';
   }
   function shelf(){
     return '<section class="shelf"><div><h2>'+icon("trophy")+'Badge collection</h2><span>'+unlocked()+' / '+plan.length+' earned</span></div><div class="medals">'+awards.map(([art,name],j)=>{
