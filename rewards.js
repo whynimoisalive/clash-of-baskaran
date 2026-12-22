@@ -1,6 +1,6 @@
 // Resources and medals are computed from durable study history. No parallel
 // wallet to drift out of sync with imports, retries or old question aliases.
-window.createRewards=({getState,plan,day,bank,familyIds,earnsXP,hasAnswer,revision,save,readOnly,icon,link,esc,toast,currentDay})=>{
+window.createRewards=({getState,day,bank,familyIds,earnsXP,hasAnswer,revision,save,readOnly,icon,link,esc,toast})=>{
   const fmt=n=>n.toLocaleString("en-US"),today=()=>day(new Date());
   const dateAt=offset=>{const d=new Date();d.setDate(d.getDate()+offset);return d;};
   function runs(dates){
@@ -13,12 +13,10 @@ window.createRewards=({getState,plan,day,bank,familyIds,earnsXP,hasAnswer,revisi
     }
     return {best,now:ordered.at(-1)>=day(dateAt(-1))?run:0};
   }
-  const lessons=new Map(plan.flatMap(t=>t.lessonModules.map(id=>[id,t])));
-  const readingValue=key=>1300/lessons.get(key.split(":")[0]).lessonModules.length;
+  // Keep historical reading credit: the former two-module lessons split 1,300.
+  const readingValue=key=>/^(M02|M03|M06|M07):/.test(key)?650:1300;
   const daysLabel=n=>n+(n===1?" day":" days");
-  // Day 15 is review-only for Session 0, so its 14 recall slots take
-  // the reading budget. Other days split 9,100 across their new notes.
-  const recallValue=n=>plan[n-1].lessonModules.length?40:650;
+  const recallValue=n=>n===15?650:40;
   const money=["Gold","Elixir","Dark elixir"];
   const idOf=id=>familyIds(id).sort()[0];
   function totals(){
@@ -79,7 +77,7 @@ window.createRewards=({getState,plan,day,bank,familyIds,earnsXP,hasAnswer,revisi
     ["Practice","Honor roll","medal","ga","Solve GA questions",[1,10,25,50,75,100]],
     ["Practice","Beyond the syllabus","rocket","generated","Solve generated questions",[1,10,25,50,100,200,300,400]],
     ["Review","Comeback","retry","fixed","Clear different mistakes in fresh attempts",[1,3,5,10,20,35,50,75,100,150]],
-    ["Review","Total recall","brain","recall","Answer recall slots correctly",[1,5,10,20,35,50,75,100,110]],
+    ["Review","Total recall","brain","recall","Previous recall answers",[1,5,10,20,35,50,75,100,110]],
     ["Review","Bookworm","feather","notes","Finish reading checkpoints",[1,3,7,14,25,42,56,70,90,112]],
     ["Review","Formula keeper","key-round","formulas","Read formula cards",[1,2,4,6,8,10,12,14,16]],
     ["Habits","Roll call","compass","visits","Visit on different days",[2,3,5,7,10,14,15,17,21,30,60]],
@@ -153,14 +151,12 @@ window.createRewards=({getState,plan,day,bank,familyIds,earnsXP,hasAnswer,revisi
         '<small>'+date.toLocaleDateString("en-US",{weekday:"short"})+'</small><b>'+date.getDate()+'</b></span>';
     }).join("");
   }
-  let unlockedDays=0;
   function page(trail,filter){
-    const s=getState(),stats=totals(),series=rows(stats),all=series.reduce((n,r)=>n+r.goals.length,plan.length);
-    unlockedDays=trail.unlocked();
-    const earned=count(series)+unlockedDays,groups=["All",...new Set(series.map(r=>r.group))];
+    const s=getState(),stats=totals(),series=rows(stats),all=series.reduce((n,r)=>n+r.goals.length,0);
+    const earned=count(series),groups=["All",...new Set(series.map(r=>r.group))];
     if(!groups.includes(filter))filter="All";
     const card=(a,b)=>'<div><strong>'+a+'</strong><span>'+b+'</span></div>';
-    const top='<section class="vault"><div><p class="vault-label">'+icon("trophy")+'<span>'+earned+' / '+all+' unlocked</span><small>Day '+currentDay().number+' of '+plan.length+'</small></p>'+
+    const top='<section class="vault"><div><p class="vault-label">'+icon("trophy")+'<span>'+earned+' / '+all+' unlocked</span></p>'+
       '<h1>Achievements</h1>'+trail.levelMeter()+'</div></section>';
     const daily='<section class="checkins"><div class="check-stats">'+card(daysLabel(stats.login.now),'Visit streak')+
       card(daysLabel(stats.study.now),'Study streak')+card('<span data-time="day">'+duration(s.activity[today()]||0)+'</span>','Active today')+
@@ -168,7 +164,7 @@ window.createRewards=({getState,plan,day,bank,familyIds,earnsXP,hasAnswer,revisi
       '<p><i></i>Visited <i></i>Studied <span>'+daysLabel(stats.visits)+' visited · Best study streak: '+stats.study.best+'</span></p></section>';
     const info='<details class="loot-info"><summary>How to earn resources</summary><ul>'+
       '<li><b>Gold</b> · 100 for each new correct answer, including your first successful retry.</li>'+
-      '<li><b>Elixir</b> · 1,300 per reading checkpoint (650 on two-module days). Correct recall answers pay 40 per slot, or 650 on Day 15.</li>'+
+      '<li><b>Elixir</b> · 1,300 per reading checkpoint (650 in modules 2, 3, 6 and 7). Previous recall credit is preserved.</li>'+
       '<li><b>Dark elixir</b> · 10 the first time you clear each real mistake in a fresh attempt. An instant retry keeps it in review.</li>'+
       '</ul><p>Stores grow automatically. Each reward pays once. Focus time pauses during the intro, in the background and after three idle minutes. Visits and progress stay in this browser. Use Settings → Export to back them up.</p></details>';
     const nav='<nav class="quest-filter" aria-label="Achievement categories">'+groups.map(g=>'<a href="#achievements/'+g+'" '+(filter===g?'aria-current="page"':'')+'>'+g+'</a>').join("")+'</nav>';
@@ -176,7 +172,7 @@ window.createRewards=({getState,plan,day,bank,familyIds,earnsXP,hasAnswer,revisi
       const subset=series.filter(r=>r.group===g);
       return '<section class="quest-group '+g+'"><h2>'+g+' <small>'+count(subset)+' / '+subset.reduce((n,r)=>n+r.goals.length,0)+'</small></h2><div class="quest-grid">'+subset.map(seriesCard).join("")+'</div></section>';
     }).join("");
-    return trail.shell('<div class="achievements">'+top+daily+info+nav+body+(filter==="All"||filter==="Practice"?trail.shelf():"")+'</div>');
+    return trail.shell('<div class="achievements">'+top+daily+info+nav+body+'</div>');
   }
   let previous,last=Date.now(),interaction=last,active=false;
   function refresh(silent=false){
@@ -248,8 +244,8 @@ window.createRewards=({getState,plan,day,bank,familyIds,earnsXP,hasAnswer,revisi
           const habits=series.filter(r=>r.group==="Habits");
           page.querySelector(".Habits h2 small").textContent=count(habits)+" / "+habits.reduce((n,r)=>n+r.goals.length,0);
         }
-        const max=series.reduce((n,r)=>n+r.goals.length,plan.length);
-        page.querySelector(".vault-label span").textContent=(count(series)+unlockedDays)+" / "+max+" unlocked";
+        const max=series.reduce((n,r)=>n+r.goals.length,0);
+        page.querySelector(".vault-label span").textContent=(count(series))+" / "+max+" unlocked";
         if(newDay)page.querySelector(".check-grid").innerHTML=calendar(s);
       }
     }

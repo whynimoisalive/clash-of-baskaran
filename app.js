@@ -198,7 +198,7 @@
     const ps=[...original,...added].map((p,i)=>add(p,"practice","Practice · "+m.id,{module:m.id,num:i+1,category:p.category}));
     writtenPractice.push(...ps.filter(q=>q.type==="SUBJ"));
     const long=add(m.l1,"long","Long problem · "+m.id,{id:m.id+"-L1",module:m.id,type:"LONG",num:1,prompt:m.l1.problem,steps:m.l1.walkthroughSteps,table:m.l1.tableRows,headers:m.l1.tableHeaders});
-    // Keep each question in one library track. Day sets reference these same IDs.
+    // Keep each question in one library track.
     const drills=ps.filter(q=>q.type!=="SUBJ").sort((a,b)=>{
       const level=q=>m.practice.find(p=>p.id===q.id).level;
       return level(a).localeCompare(level(b));
@@ -228,7 +228,8 @@
     });
     register(a.id,a.title,chunk(groupQs(qs),8),"assignments");
   }
-  const plan=window.buildStudyPlan({assignments,mock,register,bank,groupQs,chunk});
+  // Preserve old bookmarks and saves without assigning the full library to days.
+  const legacyDays=15;
   window.__bankReport=()=>({...counts,unique:bank.size,papers:Object.keys(papers).length,topics:modules.length,assignmentCount:assignments.length,writtenTrack:written.length+writtenPractice.length,breakdown:Object.fromEntries(Object.keys(counts).map(k=>[k,[...bank.values()].filter(q=>q.kind===k&&q.breakdown.length).length]))});
   const keyOf=q=>q.noKey?"No key supplied":q.type==="LONG"?q.steps.join("\n"):q.type==="SUBJ"?q.model:q.key||(q.choices.length?q.correct.map(letter).join(", "):[...new Map(q.accept.map(v=>[norm(v),v])).values()].join(" or "))||"";
   const autoGrade=(q,v)=>q.choices.length?Array.isArray(v)&&v.length===q.correct.length&&q.correct.every(i=>v.includes(i)):sameSA(v,q.accept,q.bitAnswer);
@@ -423,10 +424,6 @@
     if(!s.timed||state.activeMock!==s.id)trail.marked(s,q,mark,wasNew,ok&&pending&&!retry);
   }
   const reviewIds=k=>[...bank.keys()].filter(id=>k==="mistakes"?needsReview(id):state.flags[id]);
-  function retrySets(day){
-    const ids=reviewIds("mistakes").filter(id=>trail.source(id)<=day);
-    return chunk(groupQs(ids.map(id=>bank.get(id))));
-  }
   const filters=["All","Unsolved","Mistakes","Flagged"],filterByTrack=new Map();
   function filteredSets(t){
     const f=filterByTrack.get(t.k)||"All";
@@ -434,12 +431,8 @@
   }
   const following=(sets,i)=>sets.findIndex((ids,j)=>j>i&&ids.length);
   function track(k){
-    // Keep older plan bookmarks and saved scripts readable.
-    if(k==="day-16"||k==="day-17")return plan.at(-1);
-    if(k?.startsWith("recall-"))return trail.reviewTrack(k);
-    if(/^retry-([1-9]|1[0-5])$/.test(k)){
-      const number=Number(k.slice(6));
-      return {k,number,parent:"retry",title:"Day "+number+" · Wrong questions",sets:retrySets(number)};
+    if(/^(?:day-(?:[1-9]|1[0-7])|recall-(?:[2-9]|1[0-5])|retry-(?:[1-9]|1[0-5]))$/.test(k)){
+      return {k,parent:"archive",title:"Saved practice",sets:[]};
     }
     if(k==="mistakes"||k==="flagged")return {k,title:k==="mistakes"?"Mistakes":"Flagged",sets:chunk(groupQs(reviewIds(k).map(id=>bank.get(id)))),parent:"home"};
     return tracks.get(k);
@@ -448,7 +441,7 @@
     if(!sets?.[i]?.length)return null;
     const id="s"+(++state.serial);
     const s={id,k,i,ids:sets[i].slice(),index:0,rows:{},done:false,timed,created:Date.now()};
-    if(k==="mistakes"||k==="flagged"||!timed&&track(k)?.parent!=="plan"&&sets!==track(k)?.sets)s.deck=sets;
+    if(k==="mistakes"||k==="flagged"||!timed&&sets!==track(k)?.sets)s.deck=sets;
     if(timed){s.deadline=Date.now()+90*60000;state.activeMock=id;}
     state.sessions[id]=s;save();return s;
   }
@@ -514,115 +507,26 @@
     ["track/written","written","Written","Self-marked responses"]
   ];
   const trackIds=p=>[...new Set(p.startsWith("track/")?track(p.slice(6)).sets.flat():[...tracks.values()].filter(t=>t.parent===p).flatMap(t=>t.sets.flat()))];
-  const timedResult=()=>Object.values(state.sessions).findLast(s=>s.timed&&s.done);
   const attempted=id=>bank.get(id).kind==="mock"?state.attempts[id]?.some(a=>a.grade!=="Not answered"):!!latest(id);
-  const checked=ids=>ids.filter(attempted).length;
-  const left=t=>t.sets.flat().length-checked(t.sets.flat());
-  const pendingBlock=t=>t.sets.findIndex(ids=>checked(ids)<ids.length);
-  const currentDay=()=>plan.find(t=>pendingBlock(t)>=0)||plan.at(-1);
-  const blockSession=(t,i)=>Object.values(state.sessions).findLast(s=>s.k===t.k&&s.i===i&&!s.done);
-  function startBlock(t,i){
-    if(!t?.blocks?.[i])return;
-    const ids=t.sets[i],remaining=ids.filter(id=>!attempted(id));
-    if(t.blocks[i].timed){
-      const done=timedResult();
-      if(state.activeMock||!done)return startMock();
-      if(!remaining.length||remaining.some(id=>done.rows[id]?.compare))return go("result/"+done.id);
-      // Pick up unanswered mock questions untimed after submission.
-    }
-    if(!remaining.length)return begin(t.k,i,0,true);
-    const previous=blockSession(t,i);
-    if(previous&&remaining.every(id=>previous.ids.includes(id))){
-      // Keep drafts, but don't require a second attempt after checking in the library.
-      const saved=previous.ids[previous.index];
-      if(previous.ids.every(id=>previous.rows[id]?.mark||!latest(id))){
-        return position(previous,remaining.includes(saved)?previous.index:previous.ids.indexOf(remaining[0]));
-      }
-    }
-    const sets=t.sets.slice();sets[i]=remaining;
-    const s=newSession(t.k,i,sets);
-    if(previous)for(const id of remaining)if(previous.rows[id])s.rows[id]=structuredClone(previous.rows[id]);
-    position(s,0);
-  }
-  const studyBtn=(t,i,label,cls)=>btn("study",label,cls,'data-k="'+t.k+'" data-i="'+i+'"');
-  const duration=min=>Math.floor(min/60)+"h "+String(min%60).padStart(2,"0")+"m";
-  const questionsLeft=n=>n+" question"+(n===1?"":"s")+" left";
-  function blockTitle(t,i){
-    if(!t.blocks[i].timed)return (blockSession(t,i)?"Resume":"Start")+" chunk "+(i+1);
-    if(state.activeMock)return "Resume mock";
-    const result=timedResult();
-    if(!result)return "Start timed mock";
-    return t.sets[i].some(id=>!attempted(id)&&result.rows[id]?.compare)?"Self-mark mock":"Finish unanswered";
-  }
-  const revision=window.createRevision({getState:()=>state,plan,modules,cards:extras.cheatsheet_16.cards,esc,rich,icon,btn,link,bank,missed:retrySets});
-  const rewards=window.createRewards({getState:()=>state,plan,day,bank,familyIds,earnsXP,hasAnswer,revision,save,readOnly:()=>readOnly,icon,link,esc,toast,currentDay});
+  const revision=window.createRevision({getState:()=>state,modules,cards:extras.cheatsheet_16.cards,esc,rich,icon,btn,link});
+  const rewards=window.createRewards({getState:()=>state,day,bank,familyIds,earnsXP,hasAnswer,revision,save,readOnly:()=>readOnly,icon,link,esc,toast});
   const firstVisit=!Object.hasOwn(state.activity||{},day(new Date()));
   rewards.checkIn(state);
   if(reconcileXP(state)||firstVisit)save();
-  function reviewPage(t,section){
-    const i=pendingBlock(t);
-    const onward=i<0?link("track/"+t.k,"Day "+t.number+" complete","button"):studyBtn(t,i,blockTitle(t,i)+icon("right"),"button");
-    return revision.page(t,section,trail,onward);
-  }
-  const trail=window.createTrail({plan,revision,rewards,bank,getState:()=>state,icon,icons,esc,link,btn,checked,left,attempted,latest,status,streak,pendingBlock,blockTitle,studyBtn,currentDay,position,newSession,save,modal,closeDialog:()=>closeDialog(),redraw,go});
-  function dayPanel(t,homeView){
-    const i=pendingBlock(t),done=i<0;
-    const action=done?(t.number===plan.length?link("track/mistakes","Review mistakes","primary"):link("track/"+plan[t.number].k,"Day "+(t.number+1)+icon("right"),"primary")):
-      studyBtn(t,i,blockTitle(t,i)+icon("right"),"primary");
-    const chunkRow=j=>{
-      const b=t.blocks[j],n=checked(b.ids),complete=n===b.ids.length;
-      const label=complete?(b.timed&&timedResult()?"Result":b.timed?"Timed mock":"Redo"):j===i?"Up next":"";
-      return '<li>'+studyBtn(t,j,'<span class="chunk-no">'+(complete?'✓':pad(j+1))+'</span><span class="index-text"><strong>'+esc(b.label)+'</strong><small>'+b.minutes+' min · '+n+' / '+b.ids.length+' checked'+(label?' · '+label:'')+'</small></span>'+icon("next"),"chunk-row"+(complete?" complete":j===i?" upcoming":""))+'</li>';
-    };
-    const heading=homeView?"h2":"h1",today=homeView||t===currentDay();
-    const work=t.sittings.map((indexes,j)=>{
-      const active=indexes.includes(i),pool=indexes.flatMap(k=>t.sets[k]),n=checked(pool);
-      const title='Session '+(j+1)+' of '+t.sittings.length;
-      if(homeView){
-        if(!active)return "";
-        return '<div class="day-count"><strong>'+title+'</strong><span>'+questionsLeft(pool.length-n)+'</span></div><ol>'+
-          indexes.filter(k=>checked(t.sets[k])<t.sets[k].length).slice(0,3).map(chunkRow).join("")+'</ol>';
-      }
-      return '<details class="sitting"'+(active?' open':'')+'><summary>'+title+'<span>'+n+' / '+pool.length+' checked</span></summary><ol>'+indexes.map(chunkRow).join("")+'</ol></details>';
-    }).join("");
-    const note=done?'Day complete. Review any missed answers before moving on.':
-      t.blocks[i].timed&&!timedResult()?'The 90-minute timer keeps running if you leave. Submit to see your results.':
-      'Earn up to 15 XP per question. MSQs give partial credit when every choice you select is correct. Next leaves the question open for later.';
-    return trail.banner(t,{heading,action,today,time:duration(t.minutes),secondary:link("plan","All "+plan.length+" days","quiet")})+
-      '<div class="daily"><div class="day-copy">'+revision.menu(t)+
-      '<h2 class="focus-title">'+icon("target")+(today?"Today’s focus":"Day "+t.number+" focus")+'</h2>'+
-      '<ul class="day-guide">'+t.guide.split(/(?<=\.) +/).map(step=>'<li>'+esc(step)+'</li>').join("")+'</ul></div>'+
-      '<div class="day-work">'+(work||'<div class="day-count"><strong>All sessions complete</strong></div>')+(homeView?link("track/"+t.k,"View all "+t.blocks.length+" chunks"+icon("next"),"quiet full-day"):"")+'</div></div>'+
-      '<div class="day-note"><span>'+note+'</span>'+(done&&t.number<plan.length?link("track/mistakes","Retry mistakes"+icon("next"),"quiet"):"")+'</div>';
-  }
-  function dayPage(t){
-    return trail.shell(crumb("plan",plan.length+"-day plan")+'<div class="desk">'+dayPanel(t,false)+
-      '<nav class="day-paging" aria-label="Study days">'+(t.number>1?link("track/"+plan[t.number-2].k,icon("back")+"Previous day","quiet"):"")+
-      (t.number<plan.length?link("track/"+plan[t.number].k,"Next day"+icon("next"),"quiet"):"")+'</nav></div>',t);
-  }
-  function planPage(){
-    const current=currentDay(),total=plan.filter(t=>pendingBlock(t)<0).length;
-    const all=plan.flatMap(t=>t.sets.flat());
-    const i=pendingBlock(current);
-    const action=i<0?link("track/mistakes","Review mistakes","primary"):studyBtn(current,i,blockTitle(current,i)+icon("right"),"primary");
-    return trail.shell('<div class="desk"><div class="trail-heading"><h1>'+plan.length+'-day study plan</h1>'+trail.stats()+'</div><p class="trail-total">'+checked(all).toLocaleString("en-US")+' of '+all.length.toLocaleString("en-US")+' questions checked · '+total+' of '+plan.length+' days complete</p>'+
-      trail.banner(current,{action,time:duration(current.minutes),secondary:link("track/"+current.k,"Open day "+current.number,"quiet")})+revision.banner(current)+
-      '<h2 class="trail-route">Your route</h2><p class="plan-guide">Start with Session 0 for review, then work through Sessions 1–4. Keep Days 16–17 for mistakes and flags.</p>'+
-      '<ol class="plan-list">'+plan.map(t=>{
-        const ids=t.sets.flat(),n=checked(ids),done=n===ids.length;
-        return '<li>'+link("track/"+t.k,'<span class="plan-number">Day '+pad(t.number)+'</span><span class="index-text"><strong>'+esc(t.name)+'</strong><small>'+ids.length+' questions · about '+duration(t.minutes)+'</small></span><span class="plan-status">'+(done?'✓ Done':(ids.length-n)+' left')+'</span>'+icon("next"),"plan-row"+(done?" complete":t===current?" upcoming":""))+'</li>';
-      }).join("")+'</ol><div class="actions">'+link("track/mistakes","Day 16 · Retry mistakes","quiet")+link("track/flagged","Day 17 · Review flags","quiet")+'</div></div>');
-  }
+  const trail=window.createTrail({rewards,getState:()=>state,icon,icons,esc,link,btn,streak,modal});
   function home(){
     const last=state.sessions[state.activeMock||state.last];
-    const resume=available(last)&&!last.done&&track(last.k).parent!=="plan"?
+    const resume=available(last)&&!last.done?
       link("solve/"+last.id+"/"+last.index,icon("bookmark")+'<span class="index-text"><strong>Resume '+(last.timed?"timed mock":"practice")+'</strong><small>'+esc(track(last.k).title)+'</small></span>'+icon("next"),"review-row"):"";
     const deck=(key,name,ic)=>link("track/"+key,icon(ic)+'<strong>'+name+'</strong><span class="count">'+reviewIds(key).length+'</span>'+icon("next"),"review-row");
     const rows=trackLinks.map(([p,k,name,detail])=>{
       const pool=trackIds(p),complete=pool.filter(id=>status(id)==="ok").length;
       return link(p,'<span class="index-symbol">'+icon(k)+'</span><span class="index-text"><strong>'+name+'</strong><small>'+detail+'</small></span><span class="track-stat"><small>'+complete+' / '+pool.length+'</small><progress aria-label="'+name+' mastered" value="'+complete+'" max="'+pool.length+'"></progress></span>'+icon("next"),"index-row");
     }).join("");
-    return '<div class="desk"><div class="trail-heading desk-heading"><h1>Practice desk</h1>'+trail.stats()+'</div>'+dayPanel(currentDay(),true)+
+    return '<div class="desk"><div class="trail-heading desk-heading"><h1>Practice desk</h1>'+trail.stats()+'</div>'+
+      '<section class="recall-line">'+icon("bookmark")+'<div><strong>Independent practice</strong><p>The old daily plan has been retired. Choose any topic below. Your saved work stays in this browser.</p></div>'+
+      btn("export","Export progress","button")+'</section>'+
+      '<div class="actions">'+link("notes/theory",icon("written")+"Theory","button")+link("notes/formulas",icon("topic")+"Formulas & rules","button")+'</div>'+
       '<div class="home-columns"><section><div class="section-title"><h2>Practice library</h2></div><div class="index-list">'+rows+'</div></section><section><div class="section-title"><h2>Review</h2></div><div class="review-list">'+resume+deck("mistakes","Retry mistakes","retry")+deck("flagged","Flagged","flag")+'</div></section></div></div>';
   }
   const weekPanels=new Map();
@@ -807,9 +711,9 @@
     if(r.guideOpen&&state.guides[q.id]&&q.breakdown.length&&!s.timed)return "";
     const sealed=s.timed&&!s.done,compare=r.compare&&!r.mark,adv=sealed||r.mark||s.done&&!compare,last=j===s.ids.length-1;
     const prev=btn("prev",icon("back")+'<span>Previous</span>',"quiet prev",j===0?'disabled aria-label="Previous question"':'aria-label="Previous question"');
-    const primary=adv?btn("next",last?(sealed?"Submit paper":s.done&&s.timed?"Marked script":track(s.k).parent==="plan"?"Finish chunk":"Finish set"):"Next"+icon("right"),"primary"):btn("check",q.noKey||q.type==="CODE"?"Self-mark answer":q.type==="LONG"?"Compare working":writtenQ(q)?"Reveal model answer":"Check answer","primary");
+    const primary=adv?btn("next",last?(sealed?"Submit paper":s.done&&s.timed?"Marked script":"Finish set"):"Next"+icon("right"),"primary"):btn("check",q.noKey||q.type==="CODE"?"Self-mark answer":q.type==="LONG"?"Compare working":writtenQ(q)?"Reveal model answer":"Check answer","primary");
     const grades=q.noKey||q.type==="CODE"?["Got it","Missed"]:["Got it","Partly","Missed"];
-    return '<footer class="sheet-foot">'+prev+'<div class="actions">'+(compare?grades.map((t,i)=>btn("grade",t,i?"button":"primary",'data-grade="'+t+'"')).join(""):(!adv?btn("next",last?(track(s.k).parent==="plan"?"Review chunk":"Review set"):"Next"+icon("right"),"button"):"")+primary)+'</div></footer>';
+    return '<footer class="sheet-foot">'+prev+'<div class="actions">'+(compare?grades.map((t,i)=>btn("grade",t,i?"button":"primary",'data-grade="'+t+'"')).join(""):(!adv?btn("next",last?("Review set"):"Next"+icon("right"),"button"):"")+primary)+'</div></footer>';
   }
   function assistance(s,q,r){
     if(s.timed&&!s.done)return "";
@@ -869,34 +773,23 @@
       (assignment||/[?._]/.test(q.prompt))&&!/\b(diagram|depicted|pictured|figure below|image below)\b/i.test(q.prompt);
     const statement=image?picture(q.image,q.prompt||"Question scan")+(q.prompt?transcript(q.prompt,"Read question as text",q.amendedPrompt||sharpText):""):'<div class="prompt prose">'+(q.type==="CODE"?'<pre class="code-statement">'+literal(q.prompt)+'</pre>':questionProse(q))+'</div>';
     const also=q.alsoIn?.match(/^([\w]+)\s*·\s*(Q\d+)$/),paperMeta=[q.section?'Section '+q.section:'',also?'Also asked in '+(PAPER[also[1]]||also[1])+', '+also[2]:''].filter(Boolean);
-    const section=t.parent==="recall"?"recall":t.parent==="retry"?"wrong":null;
-    const day=t.parent==="plan"?t:plan[(section?t.number:trail.source(q.id))-1];
-    const current=section??(t.parent==="plan"?s.i:s.timed?day.blocks.findIndex(b=>b.timed):-1);
-    const caption=s.timed?"Question":t.parent==="recall"?"Recall · Day "+trail.source(q.id):
-      (t.parent==="plan"?left(t)+" left · Chunk ":"Set ")+pad(s.i+1);
+    const caption=s.timed?"Question":"Set "+pad(s.i+1);
     const progress='<span>'+caption+'</span>'+(!s.timed?segs(s,j):"")+'<strong>'+(j+1)+' / '+s.ids.length+'</strong>';
     const control='<div class="set-progress">'+progress+'</div>';
     return trail.shell('<div class="solve-bar">'+crumb(s.done&&s.timed?"result/"+s.id:"track/"+s.k,s.done&&s.timed?"Marked script":t.title)+control+'</div>'+
-      (timed?palette(s,j):"")+'<article class="sheet '+(has?'with-passage':'solo')+'"><header class="sheet-head"><div>'+questionSource(q,t.parent==="plan")+'<div class="q-heading"><h1>Question '+esc(t.parent==="plan"?j+1:q.num??j+1)+'</h1><span>'+esc(typeName(q))+(q.marks?' · '+esc(q.marks)+(/^\d+(?:\.\d+)?$/.test(q.marks)?(+q.marks===1?' mark':' marks'):''):'')+'</span>'+trail.tally(s)+'</div></div><div class="sheet-tools">'+btn("flag",icon("flag")+'<span>'+(flag?'Flagged':'Flag')+'</span>',"quiet flag",'aria-label="'+(flag?'Unflag question':'Flag question')+'" aria-pressed="'+flag+'"')+'</div></header>'+
-      (paperMeta.length?'<p class="paper-meta">'+paperMeta.map(esc).join(' · ')+'</p>':'')+'<div class="sheet-grid'+(q.images.length?' scan-grid':'')+'">'+passage(q,first)+'<section class="question" aria-label="Question and answer">'+references(q)+'<div class="question-body question-text'+(image?' scanned':'')+'">'+statement+'</div>'+answerArea(s,q,r)+(q.historical?"":assistance(s,q,r))+'</section></div>'+controls(s,q,r,j)+'</article>',day,current);
+      (timed?palette(s,j):"")+'<article class="sheet '+(has?'with-passage':'solo')+'"><header class="sheet-head"><div>'+questionSource(q,false)+'<div class="q-heading"><h1>Question '+esc(q.num??j+1)+'</h1><span>'+esc(typeName(q))+(q.marks?' · '+esc(q.marks)+(/^\d+(?:\.\d+)?$/.test(q.marks)?(+q.marks===1?' mark':' marks'):''):'')+'</span>'+trail.tally(s)+'</div></div><div class="sheet-tools">'+btn("flag",icon("flag")+'<span>'+(flag?'Flagged':'Flag')+'</span>',"quiet flag",'aria-label="'+(flag?'Unflag question':'Flag question')+'" aria-pressed="'+flag+'"')+'</div></header>'+
+      (paperMeta.length?'<p class="paper-meta">'+paperMeta.map(esc).join(' · ')+'</p>':'')+'<div class="sheet-grid'+(q.images.length?' scan-grid':'')+'">'+passage(q,first)+'<section class="question" aria-label="Question and answer">'+references(q)+'<div class="question-body question-text'+(image?' scanned':'')+'">'+statement+'</div>'+answerArea(s,q,r)+(q.historical?"":assistance(s,q,r))+'</section></div>'+controls(s,q,r,j)+'</article>');
   }
   function result(s){
     if(!available(s))return home();const t=track(s.k),bad=s.ids.filter(id=>!s.rows[id]?.mark?.ok),correct=s.ids.length-bad.length,partials=bad.filter(id=>s.rows[id]?.mark?.grade==="Partial").length,xp=roundXP(s.ids.reduce((n,id)=>n+(s.rows[id]?.mark?.xp||0)+(s.rows[id]?.priorXP||0),0)),pending=bad.filter(id=>s.rows[id]?.compare&&!s.rows[id]?.mark), nextSets=s.deck||t.sets;
     const review=s.ids.filter(id=>!pending.includes(id)&&(!s.rows[id]?.mark?.ok||s.rows[id]?.mark?.reviewDue&&needsReview(id)));
-    const nextIndex=t.parent==="plan"?pendingBlock(t):-1;
-    const sitting=t.sittings?.findIndex(indexes=>indexes.includes(s.i));
-    const breakTime=nextIndex>=0&&sitting>=0&&t.sittings[sitting].every(i=>checked(t.sets[i])===t.sets[i].length)&&nextIndex>s.i;
-    const onward=t.parent==="retry"?link("review/"+t.number+"/wrong","Back to review"+icon("right"),"primary"):
-      t.parent==="recall"?link("track/day-"+t.number,"Back to Day "+t.number+icon("right"),"primary"):s.timed?link("track/"+plan.at(-1).k,"Back to Day "+plan.length+icon("right"),"primary"):
-      t.parent==="plan"?(nextIndex>=0?studyBtn(t,nextIndex,blockTitle(t,nextIndex)+icon("right"),"primary"):
-        link("track/"+t.k,"Day "+t.number+" complete"+icon("right"),"primary")):
+    const onward=t.parent==="archive"?link("home","Practice desk","primary"):s.timed?link("track/mock","Back to mock paper","primary"):
       following(nextSets,s.i)>=0?btn("next-set","Next set"+icon("right"),"primary"):link("track/"+s.k,"Back to sets","button primary");
     const resultLine=id=>{const q=bank.get(id),j=s.ids.indexOf(id);return btn("result-q",'<span class="result-num">'+pad(j+1)+'</span><span class="line-question">'+rich(q.prompt||q.source)+'</span>'+icon("next"),"index-row",'data-j="'+j+'"');};
-    return crumb("track/"+s.k,t.title)+'<article class="result-sheet"><div class="result-title"><div><p class="book-label">'+icon("trophy")+'Marked script</p><h1>'+(s.timed?'Mock paper':t.parent==='recall'?'Recall complete':(t.parent==="plan"?"Chunk ":"Set ")+pad(s.i+1))+'</h1><p>'+esc(t.title)+(t.parent==='plan'?' · '+questionsLeft(left(t)):'')+'</p></div><div class="stamp" aria-label="'+correct+' out of '+s.ids.length+'">'+correct+'<span>/</span>'+s.ids.length+'</div></div><div class="script-totals"><span>'+correct+' correct</span>'+(partials?'<span>'+partials+' partial</span>':'')+'<span>'+review.length+' to review</span>'+(pending.length?'<span>'+pending.length+' to self-mark</span>':'')+'<strong>+'+xp+' XP</strong></div>'+
+    return crumb("track/"+s.k,t.title)+'<article class="result-sheet"><div class="result-title"><div><p class="book-label">'+icon("trophy")+'Marked script</p><h1>'+(s.timed?'Mock paper':t.parent==='recall'?'Recall complete':"Set "+pad(s.i+1))+'</h1><p>'+esc(t.title)+'</p></div><div class="stamp" aria-label="'+correct+' out of '+s.ids.length+'">'+correct+'<span>/</span>'+s.ids.length+'</div></div><div class="script-totals"><span>'+correct+' correct</span>'+(partials?'<span>'+partials+' partial</span>':'')+'<span>'+review.length+' to review</span>'+(pending.length?'<span>'+pending.length+' to self-mark</span>':'')+'<strong>+'+xp+' XP</strong></div>'+
       trail.summary(s,correct,pending.length)+
       (s.timed&&review.length?'<div class="mock-retry">'+btn("retry-result","Retry the ones I missed","primary")+'</div>':'')+(pending.length?'<section><h2>Self-mark written answers</h2>'+pending.map(resultLine).join("")+'</section>':'')+
       (review.length?'<section><h2>Questions to revisit</h2>'+review.map(resultLine).join("")+'</section>':'')+
-      (breakTime?'<p class="session-break">Session '+(sitting+1)+' complete. Take a break. Your next chunk is saved.</p>':'')+
       '<div class="actions">'+onward+(!s.timed&&review.length?btn("retry-result","Retry mistakes","button"):"")+(s.timed?btn("result-q","Review script","button",'data-j="0"'):"")+'</div></article>';
   }
   let priorRoute="",toastTimer;
@@ -935,14 +828,15 @@
     if(changed&&dlg.open)dlg.close();
     let html;
     if(v==="question"&&canonical.has(key)){openQ(key);return;}
-    if(!v||v==="plan")html=planPage();
+    if(!v||v==="plan")html=home();
     else if(v==="achievements")html=rewards.page(trail,key);
     else if(v==="papers"||v==="topics")html=catalog(v);
     else if(v==="assignments")html=assignmentPage();
-    else if(v==="review"&&plan[Number(key)-1])html=reviewPage(plan[Number(key)-1],path()[2]);
-    else if(v==="track"&&trail.reviewTrack(key))html=reviewPage(plan[trail.reviewTrack(key).number-1],"recall");
-    else if(v==="track"&&track(key)?.parent==="retry")html=reviewPage(plan[track(key).number-1],"wrong");
-    else if(v==="track")html=track(key)?.parent==="plan"?dayPage(track(key)):trackPage(key);
+    else if(v==="notes"||v==="review"){
+      const section=v==="notes"?key:path()[2];
+      html=section==="wrong"?trackPage("mistakes"):section==="recall"?home():revision.page(section,trail);
+    }
+    else if(v==="track")html=track(key)?.parent==="archive"?home():trackPage(key);
     else if(v==="solve")html=solve();
     else if(v==="result")html=result(state.sessions[key]);
     else html=home();
@@ -1023,10 +917,9 @@
   function finish(s){
     const missing=s.ids.findIndex(id=>!s.rows[id]?.mark);
     if(missing!==-1){
-      const t=track(s.k),daily=t.parent==="plan",unit=daily?"chunk":"set";
-      const sets=daily?t.sets:s.deck||t.sets,after=daily?sets.findIndex((ids,i)=>i>s.i&&checked(ids)<ids.length):following(sets,s.i);
-      const leave=after<0?link("track/"+s.k,daily?"Back to day":"Back to sets","button"):
-        daily?studyBtn(t,after,"Next chunk","button"):btn("leave-set","Next set","button",'data-i="'+after+'"');
+      const t=track(s.k),unit="set",after=following(s.deck||t.sets,s.i);
+      const leave=after<0?link("track/"+s.k,t.parent==="archive"?"Practice desk":"Back to sets","button"):
+        btn("leave-set","Next set","button",'data-i="'+after+'"');
       modal("Unfinished "+unit,'<p>'+s.ids.filter(id=>!s.rows[id]?.mark).length+' still to check. You can return to this '+unit+' later.</p><div class="actions">'+btn("go-unmarked","Go to unanswered question","primary",'data-j="'+missing+'"')+leave+'</div>');return;
     }
     s.done=true;state.last=s.id;save();go("result/"+s.id);trail.finished(s);
@@ -1151,7 +1044,7 @@
     const idx=n=>Number.isSafeInteger(n)&&n>=0,bool=v=>typeof v==="boolean",str=v=>typeof v==="string",optional=(v,fn)=>v===undefined||fn(v);
     const known=id=>bank.has(id)||aliases.has(id), ids=a=>Array.isArray(a)&&a.every(known);
     const val=v=>str(v)||Array.isArray(v)&&v.every(idx),flagMap=m=>all(m,(v,k)=>known(k)&&bool(v));
-    const mark=m=>obj(m)&&bool(m.ok)&&optional(m.reviewDue,bool)&&optional(m.recallDay,n=>idx(n)&&n>=2&&n<=plan.length)&&str(m.grade)&&Number.isFinite(m.xp)&&m.xp>=0&&Number.isFinite(m.at)&&val(m.answer);
+    const mark=m=>obj(m)&&bool(m.ok)&&optional(m.reviewDue,bool)&&optional(m.recallDay,n=>idx(n)&&n>=2&&n<=legacyDays)&&str(m.grade)&&Number.isFinite(m.xp)&&m.xp>=0&&Number.isFinite(m.at)&&val(m.answer);
     const responseOK=r=>obj(r)&&optional(r.value,val)&&optional(r.mark,mark)&&optional(r.hints,idx)&&["open","watch","seen","compare","paSelf","examTrap","rewrittenChoices","portal","guideOpen"].every(k=>optional(r[k],bool));
     const rowOK=r=>responseOK(r)&&optional(r.priorXP,n=>Number.isFinite(n)&&n>=0&&n<=correctXP)&&optional(r.retry,draft=>!!r.mark&&responseOK(draft)&&!draft.mark&&!draft.retry);
     const sess=(s,k)=>obj(s)&&s.id===k&&/^[\w-]+$/.test(k)&&!!track(s.k)&&idx(s.i)&&idx(s.index)&&ids(s.ids)&&s.ids.length>0&&s.index<s.ids.length&&all(s.rows,(v,id)=>s.ids.includes(id)&&rowOK(v))&&optional(s.deck,a=>Array.isArray(a)&&a.every(ids))&&optional(s.mockFlags,flagMap)&&optional(s.done,bool)&&optional(s.timed,bool)&&(!s.timed||Number.isFinite(s.deadline));
@@ -1161,7 +1054,7 @@
     if(!optional(d.exposed,flagMap))throw Error("Invalid exposure history");
     if(!optional(d.activity,m=>all(m,(v,k)=>/^\d{4}-\d\d-\d\d$/.test(k)&&Number.isFinite(Date.parse(k))&&idx(v))))throw Error("Invalid activity history");
     if(!optional(d.reading,m=>all(m,(v,k)=>v===true&&revision.validNote(k))))throw Error("Invalid reading history");
-    if(!optional(d.effects,bool)||!optional(d.sound,bool)||!optional(d.pin,n=>idx(n)&&n<=plan.length))throw Error("Invalid reward settings");
+    if(!optional(d.effects,bool)||!optional(d.sound,bool)||!optional(d.pin,n=>idx(n)&&n<=legacyDays))throw Error("Invalid reward settings");
     const restored=Object.fromEntries(Object.entries(empty()).map(([key,v])=>[key,d[key]??v]));
     migrateExposure(restored);reconcileXP(restored);rewards.checkIn(restored);return restored;
   }
@@ -1198,7 +1091,6 @@
     if(a==="toggle-sound")return setSound(!state.sound);
     if(a==="preview-sound")return trail.chime($("#sample-cue").value);
     if(trail.act(a,data))return;
-    if(a==="study"){closeDialog();return startBlock(track(data.k),+data.i);}
     if(a==="leave-set"&&s){closeDialog();return begin(s.k,+data.i,null,false,s.deck||track(s.k).sets);}
     if(a==="filter"){const k=path()[1];if(filters.includes(data.filter)){filterByTrack.set(k,data.filter);redraw('.filter[aria-pressed="true"]');}return;}
     if(a==="begin")return begin(data.k,+data.i,null,false,filteredSets(track(data.k)));

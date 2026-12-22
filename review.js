@@ -1,5 +1,5 @@
-// Session 0 reads the curriculum and the live mistake queue, never the daily quotas.
-window.createRevision=({getState,plan,modules,cards,esc,rich,icon,btn,link,bank,missed})=>{
+// Independent reading checkpoints use the same module keys as existing backups.
+window.createRevision=({getState,modules,cards,esc,rich,icon,btn,link})=>{
   const lessons=new Map(modules.map(m=>[m.id,m]));
   const sheets=new Map(cards.map(card=>[card.mod,card]));
   // The short revision cards omit some of the equations from the full lessons.
@@ -34,7 +34,6 @@ window.createRevision=({getState,plan,modules,cards,esc,rich,icon,btn,link,bank,
     M16:["Tree CSP: $O(nd^2)$. Conditioning on a cutset of size c: $O(d^c(n-c)d^2)$.",
       "Backjump to the deepest earlier variable h in the conflict set of i. Merge: $C_h\\leftarrow C_h\\cup(C_i\\setminus\\{h\\})$."]
   };
-  const sections=[["formulas","Formulas & rules","topic"],["theory","Theory","written"],["wrong","Wrong questions","retry"],["recall","Recall round","brain"]];
   // A checkpoint belongs to its lesson, not to the day it was revisited.
   const parts={formulas:["rules"],theory:["brief","explanation","concepts","code","lecture","traps"]};
   // One overview (5) and five details (1 each) make a 10 XP theory card.
@@ -46,10 +45,6 @@ window.createRevision=({getState,plan,modules,cards,esc,rich,icon,btn,link,bank,
   function countLabel(notes){
     const n=notes.filter(read).length;
     return n===notes.length?"✓ Read":n+" / "+notes.length;
-  }
-  function dayCount(t,key){
-    const ids=t.lessonModules.flatMap(id=>keys(id,key));
-    return ids.length?'<b data-reading-day="'+t.number+'" data-reading-tab="'+key+'">'+countLabel(ids)+'</b>':"";
   }
   function meter(id,section){
     const notes=keys(id,section),n=notes.filter(read).length;
@@ -69,8 +64,7 @@ window.createRevision=({getState,plan,modules,cards,esc,rich,icon,btn,link,bank,
   }
   function next(el){
     const root=el.closest(".revision-module"),{module:id,section}=root.dataset;
-    const today=plan.find(t=>t.lessonModules.includes(id));
-    const order=[id,...today.lessonModules.filter(m=>m!==id)];
+    const order=[id];
     for(const lesson of order){
       const pending=keys(lesson,section).find(k=>!read(k));
       if(!pending)continue;
@@ -87,7 +81,7 @@ window.createRevision=({getState,plan,modules,cards,esc,rich,icon,btn,link,bank,
     const other=section==="theory"?"formulas":"theory";
     if(order.some(m=>keys(m,other).some(k=>!read(k)))){
       const tab=document.querySelector(".revision-tabs ."+other);
-      // Stay on the selected review day when revisiting an earlier lesson.
+      // Keep the selected module open after switching tabs.
       window.addEventListener("hashchange",()=>requestAnimationFrame(()=>{
         const lesson=order.find(m=>keys(m,other).some(k=>!read(k)));
         const module=document.querySelector('.revision-module[data-module="'+lesson+'"]');
@@ -112,33 +106,8 @@ window.createRevision=({getState,plan,modules,cards,esc,rich,icon,btn,link,bank,
     root.querySelector(".reading-meter").innerHTML=meter(id,section);
     const notes=keys(id,section);
     root.querySelector(".read-count").textContent=countLabel(notes);
-    for(const badge of document.querySelectorAll('[data-reading-tab="'+section+'"]')){
-      const t=plan[Number(badge.dataset.readingDay)-1];
-      badge.textContent=countLabel(t.lessonModules.flatMap(m=>keys(m,section)));
-    }
     const finished=Object.keys(parts).every(k=>keys(id,k).every(read));
     trail.readReward(id,points(el.dataset.note),notes.filter(read).length,notes.length,finished);
-  }
-  const sectionsFor=t=>t.number===1?sections.slice(0,3):sections;
-  const url=(t,key)=>"review/"+t.number+"/"+key;
-  function links(t,current,nav){
-    const count=missed(t.number).flat().length;
-    return sectionsFor(t).map(([key,label,art])=>{
-      const item='<a href="#'+url(t,key)+'" class="revision-link '+key+(nav?' nav-chunk':'')+'"'+
-        (current===key?' aria-current="page"':'')+'>'+icon(art)+label+
-        (key==="wrong"?'<b>'+count+'</b>':parts[key]?dayCount(t,key):'')+'</a>';
-      return nav?'<li>'+item+'</li>':item;
-    }).join("");
-  }
-  function menu(t,side=false,current=null){
-    const open=side?typeof current==="string":true;
-    return '<details class="revision-menu '+(side?'nav-session':'sitting')+'"'+(open?' open':'')+'><summary>'+
-      (side?icon("down"):"")+'<b>Session 0</b><span>Review set</span></summary><ol>'+links(t,current,true)+'</ol></details>';
-  }
-  function banner(t){
-    const n=missed(t.number).flat().length;
-    return '<section class="recall-line">'+icon("brain")+'<div><strong>Session 0 · Review set</strong><p>Formulas, theory and '+n+' question'+(n===1?'':'s')+' to retry'+(t.number>1?' · Recall from earlier days':'')+'</p></div>'+
-      link(url(t,"formulas"),"Open review","button")+'</section>';
   }
   // Each outer item is a complete point. Keep dependent clauses in the
   // same list item, but give long examples and qualifications a separate line.
@@ -250,35 +219,17 @@ window.createRevision=({getState,plan,modules,cards,esc,rich,icon,btn,link,bank,
     const el=e.target;
     if(el.isConnected&&el.matches(".revision-module[open]"))fillModule(el);
   },true);
-  function notesPage(t,key){
-    const order=plan.slice(0,t.number).reverse().filter(day=>day.lessonModules.length);
-    const focus=order[0].number;
-    const guide=focus!==t.number?"No new topics today. Review Days 1–"+focus+" before the mock.":
-      t.number===1?"Start with the Day 1 foundations.":"Start with Day "+t.number+". Open an earlier topic below to revise it.";
-    return '<p class="revision-guide">'+guide+'</p>'+
-      order.map(day=>day.lessonModules.map(id=>{
-        const start=day.number===focus;
-        return '<details class="revision-module" data-module="'+id+'" data-section="'+key+'"'+(start?' open':'')+'><summary>'+
-          '<span>Day '+day.number+' · '+id+' <small class="read-count">'+countLabel(keys(id,key))+'</small></span><strong>'+esc(sheets.get(id).title)+'</strong>'+icon("down")+'</summary>'+
-          (start?moduleBody(id,key):'')+'</details>';
-      }).join("")).join("");
+  function page(section,trail){
+    const key=section==="theory"?"theory":"formulas";
+    const tabs=[["formulas","Formulas & rules","topic"],["theory","Theory","written"]].map(([value,label,art])=>
+      '<a href="#notes/'+value+'" class="revision-link '+value+'"'+(key===value?' aria-current="page"':'')+'>'+icon(art)+label+'</a>').join("");
+    const body=modules.map(({id},i)=>
+      '<details class="revision-module" data-module="'+id+'" data-section="'+key+'"'+(i===0?' open':'')+'><summary>'+
+      '<span>'+id+' <small class="read-count">'+countLabel(keys(id,key))+'</small></span><strong>'+esc(sheets.get(id).title)+'</strong>'+icon("down")+'</summary>'+
+      (i===0?moduleBody(id,key):'')+'</details>').join("");
+    return trail.shell(link("home",icon("back")+"Practice desk","crumb")+
+      '<section class="revision-page"><div class="revision-head"><h1>Study notes</h1></div>'+
+      '<nav class="revision-tabs" aria-label="Study notes">'+tabs+'</nav>'+body+'</section>');
   }
-  function wrongPage(t){
-    const sets=missed(t.number),count=sets.flat().length;
-    const range=t.number===1?"Day 1":"Days 1–"+t.number;
-    if(!count)return '<p class="revision-guide">No wrong answers to retry from '+range+'.</p>';
-    return '<p class="revision-guide">'+count+' question'+(count===1?'':'s')+' to retry from '+range+'. Get it right on a fresh attempt to clear it. Instant retries stay here.</p>'+
-      sets.map((ids,i)=>{
-        const topics=[...new Set(ids.map(id=>sheets.get(bank.get(id).module)?.title||bank.get(id).source))];
-        return btn("begin",'<span class="index-text"><strong>Set '+(i+1)+' · '+ids.length+' question'+(ids.length===1?'':'s')+'</strong><small>'+esc(topics.join(" · "))+'</small></span>'+icon("next"),"index-row revision-retry",'data-k="retry-'+t.number+'" data-i="'+i+'"');
-      }).join("");
-  }
-  function page(t,section,trail,continueDay){
-    const key=sectionsFor(t).some(([k])=>k===section)?section:"formulas";
-    const body=key==="wrong"?wrongPage(t):key==="recall"?trail.recall(t):notesPage(t,key);
-    return trail.shell(link("track/"+t.k,icon("back")+"Day "+t.number+" overview","crumb")+
-      '<section class="revision-page"><div class="revision-head"><div><p class="book-label">'+icon("brain")+'Day '+t.number+' · Session 0</p><h1>Review set</h1></div>'+continueDay+'</div>'+
-      '<nav class="revision-tabs" aria-label="Review sections">'+links(t,key,false)+'</nav>'+body+'</section>',t,key);
-  }
-  return {menu,banner,page,validNote,points,complete,next,solutionList};
+  return {page,validNote,points,complete,next,solutionList};
 };
